@@ -10,7 +10,8 @@
     "test": "node --test tests/motion-timeline.test.mjs",
     "preview": "vite preview",
     "cf:whoami": "npx wrangler whoami",
-    "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name pers-2026-profile-page"
+    "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name pers-2026-profile-page",
+    "test:browser": "npm run build && node --test tests/reduced-motion.browser.mjs"
   },
   "dependencies": {
     "motion": "^12.23.24",
@@ -22,6 +23,7 @@
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "playwright": "1.64.0",
     "shader-park-core": "^0.2.8",
     "typescript": "^5.5.4",
     "vite": "6.4.6"

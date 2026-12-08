@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DURATION, HOME_AT, pose } from './timeline';
 import type { Locale, SiteCopy } from './copy';
 import FilmArt from './FilmArt';
@@ -14,6 +14,21 @@ export default function PortfolioIntro({ text, locale, reduced, pauseSignal, onH
   const [paused, setPaused] = useState(false), [hidden, setHidden] = useState(document.hidden);
   const [height, setHeight] = useState(620);
   const viewport = useRef<HTMLDivElement>(null), completion = useRef(false), skipFocus = useRef(false);
+  const playbackButton = useRef<HTMLButtonElement | null>(null);
+  const skipButton = useRef<HTMLButtonElement>(null);
+  const restorePlaybackFocus = useRef(false);
+  const attachPlaybackButton = useCallback((button: HTMLButtonElement | null) => {
+    if (!button && playbackButton.current === document.activeElement) {
+      restorePlaybackFocus.current = true;
+    }
+    playbackButton.current = button;
+  }, []);
+  useLayoutEffect(() => {
+    if (reduced && restorePlaybackFocus.current && document.activeElement === document.body) {
+      skipButton.current?.focus({ preventScroll: true });
+    }
+    restorePlaybackFocus.current = false;
+  }, [reduced]);
   const finished = elapsed >= DURATION;
   const frame = pose(elapsed, height);
   useEffect(() => {
@@ -61,12 +76,12 @@ export default function PortfolioIntro({ text, locale, reduced, pauseSignal, onH
     </div>
     <div className={styles.transport}>
       <div className={styles.playbackControls}>
-        {!reduced && <button type="button" className={styles.iconButton} onClick={play} aria-label={finished ? text.replay : paused || hidden ? text.resume : text.pause} title={finished ? text.replay : paused || hidden ? text.resume : text.pause}>
+        {!reduced && <button ref={attachPlaybackButton} type="button" className={styles.iconButton} onClick={play} aria-label={finished ? text.replay : paused || hidden ? text.resume : text.pause} title={finished ? text.replay : paused || hidden ? text.resume : text.pause}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             {finished ? <path d="M5 9a7 7 0 1 1 1 7M5 5v4h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/> : paused || hidden ? <path d="M8 4v16l12-8z" fill="currentColor"/> : <path d="M6 4h4v16H6zm8 0h4v16h-4z" fill="currentColor"/>}
           </svg>
         </button>}
-        <button type="button" onClick={skip} aria-label={text.skipAction}>{text.skipShort} <span aria-hidden="true">↓</span></button>
+        <button ref={skipButton} type="button" onClick={skip} aria-label={text.skipAction}>{text.skipShort} <span aria-hidden="true">↓</span></button>
         <span role="status" className={styles.srOnly}>{status}</span>
       </div>
       <details className={styles.projects} hidden={!homeVisible} onFocusCapture={() => setPaused(true)} onToggle={event => { if (event.currentTarget.open) setPaused(true); }}>
