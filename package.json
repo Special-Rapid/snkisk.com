@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc -b && vite build",
+    "test": "node --test tests/motion-timeline.test.mjs",
     "preview": "vite preview",
     "cf:whoami": "npx wrangler whoami",
     "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name pers-2026-profile-page"
