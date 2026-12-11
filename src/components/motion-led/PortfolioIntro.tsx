@@ -89,7 +89,7 @@ export default function PortfolioIntro({ text, locale, reduced, pauseSignal, onH
         <div className={styles.panel}>
           <nav aria-label={text.index}>
             <a href="https://go.snkisk.com/" target="_blank" rel="noreferrer">Go / Link Shortener ↗</a>
-            <a href="https://lmp.snkisk.com/" target="_blank" rel="noreferrer">Legitils ↗</a>
+            <a href="https://legitils.snkisk.com/" target="_blank" rel="noreferrer">Legitils ↗</a>
             <a href="https://mc.snkisk.com/" target="_blank" rel="noreferrer">Minecraft Production ↗</a>
             <a href="https://hensyoku-mate.snkisk.com/" target="_blank" rel="noreferrer">{text.hensyokuName} ↗</a>
           </nav>
