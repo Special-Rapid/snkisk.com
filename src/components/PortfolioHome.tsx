@@ -4,7 +4,7 @@ import styles from './PortfolioHome.module.css';
 
 const PROJECTS = {
   go: { id: '01', name: 'Link Shortener', url: 'go.snkisk.com', href: 'https://go.snkisk.com/', copy: 'ひとつのリンクを、迷わない入口に変える。必要な案内へ最短でつなぐ小さな基盤。' },
-  legitils: { id: '02', name: 'Legitils', url: 'lmp.snkisk.com', href: 'https://lmp.snkisk.com/', copy: 'Minecraft の世界を観察し、プレイヤーが安心して遊べる状況を見える形にする。' },
+  legitils: { id: '02', name: 'Legitils', url: 'legitils.snkisk.com', href: 'https://legitils.snkisk.com/', copy: 'Minecraft の世界を観察し、プレイヤーが安心して遊べる状況を見える形にする。' },
   minecraft: { id: '03', name: 'Minecraft Production', url: 'mc.snkisk.com', href: 'https://mc.snkisk.com/', copy: 'ゲームの中で起きることを、体験・映像・仕組みのすべてから組み立てる制作ライン。' },
   hensyoku: { id: '04', name: '偏食メイト', url: 'hensyoku-mate.snkisk.com', href: 'https://hensyoku-mate.snkisk.com/', copy: '食べられるものを起点に、今日のごはんを選びやすくするiPhoneアプリ。' },
 };

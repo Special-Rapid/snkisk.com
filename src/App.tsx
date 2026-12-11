@@ -8,8 +8,8 @@ import styles from './App.module.css';
 const SHORTCUT_DESTINATIONS: Record<string, string> = {
   '/h': 'https://hensyoku-mate.snkisk.com/',
   '/mc': 'https://mc.snkisk.com/',
-  '/m': 'https://lmp.snkisk.com/',
-  '/l': 'https://lmp.snkisk.com/',
+  '/m': 'https://legitils.snkisk.com/',
+  '/l': 'https://legitils.snkisk.com/',
   '/g': 'https://go.snkisk.com/',
   '/hpt': 'https://go.snkisk.com/a',
   '/hptrf': 'https://forms.gle/rZqAtEQAfm6ojmaY9',
