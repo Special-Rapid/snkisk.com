@@ -49,12 +49,14 @@ export async function profileBrowserFixture(mock) {
       const url = new URL(incoming.url, origin);
       if (url.pathname.startsWith('/profile-assets/')) {
         const name = url.pathname.split('/').at(-1);
-        if (!/^[a-z-]+\.(?:mjs|css)$/.test(name)) {
+        const types = { mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp' };
+        const match = /^[a-z0-9-]+\.(mjs|css|svg|webp)$/.exec(name);
+        if (!match) {
           outgoing.writeHead(404).end();
           return;
         }
         const data = await readFile(new URL('../../public/profile-assets/' + name, import.meta.url));
-        outgoing.writeHead(200, { 'Content-Type': name.endsWith('.css') ? 'text/css' : 'text/javascript' });
+        outgoing.writeHead(200, { 'Content-Type': types[match[1]] });
         outgoing.end(data);
         return;
       }

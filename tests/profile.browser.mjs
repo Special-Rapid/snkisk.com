@@ -6,12 +6,12 @@ import { profileBrowserFixture } from './support/profile-fixture.mjs';
 
 const engine = process.env.PROFILE_BROWSER === 'webkit' ? webkit : chromium;
 
-test('profile editor publishes through preview, recovers on failure, and supports preferences and reorder', async (t) => {
+test('profile editor publishes through preview, recovers on failure, and supports keyboard and pointer reorder', async (t) => {
   const fixture = await profileBrowserFixture(t.mock);
   t.after(() => fixture.close());
-  const browser = await engine.launch();
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
   t.after(() => browser.close());
-  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 360, height: 780 } });
+  const context = await browser.newContext({ locale: 'en-US', colorScheme: 'dark', viewport: { width: 360, height: 780 } });
   const page = await context.newPage();
   await page.route('https://images.snkisk.com/**', (route) => route.abort());
 
@@ -44,14 +44,8 @@ test('profile editor publishes through preview, recovers on failure, and support
   await page.getByRole('button', { name: 'Remove · 2. Photos' }).click();
   await page.getByRole('button', { name: 'Undo removal' }).click();
   await page.getByLabel('Show on profile').last().uncheck();
-  await page.getByText('Display settings', { exact: true }).click();
-  await page.getByLabel('Theme', { exact: true }).selectOption('dark');
-  await page.getByLabel('Language', { exact: true }).selectOption('ja');
-  assert.equal(await page.locator('html').getAttribute('lang'), 'ja');
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-  assert.equal(await page.getByLabel('表示名', { exact: true }).inputValue(), 'Pat & Robin');
+  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Pat & Robin');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
-  await page.getByLabel('言語', { exact: true }).selectOption('en');
 
   await page.getByRole('button', { name: 'Preview publication' }).click();
   const dialog = page.getByRole('dialog');
@@ -80,7 +74,6 @@ test('profile editor publishes through preview, recovers on failure, and support
   await page.getByText('Changes published', { exact: true }).waitFor();
 
   await page.reload();
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   await page.getByLabel('Display name', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Pat & Robin');
@@ -101,7 +94,10 @@ test('profile editor publishes through preview, recovers on failure, and support
   assert.equal(await publicPage.getByRole('heading', { name: 'Pat & Robin' }).count(), 1);
   assert.equal(await publicPage.getByRole('link', { name: 'Notes' }).count(), 1);
   assert.equal(await publicPage.getByText('Photos').count(), 0);
-  await publicPage.getByText('プロフィールを共有', { exact: true }).click();
+  const share = publicPage.locator('.share summary');
+  assert.equal(await share.getAttribute('aria-label'), 'プロフィールを共有');
+  await share.focus();
+  await publicPage.keyboard.press('Enter');
   assert.equal(await publicPage.getByRole('link', { name: profileURL }).getAttribute('href'), profileURL);
   const qr = publicPage.getByRole('img', { name: 'プロフィールのURLを開くQRコード' });
   await qr.waitFor();
@@ -113,36 +109,24 @@ test('profile editor publishes through preview, recovers on failure, and support
   }
 });
 
-test('system display settings follow appearance changes and preserve saved choices', async (t) => {
+test('profile uses the browser language and follows the OS appearance without selectors', async (t) => {
   const fixture = await profileBrowserFixture(t.mock);
   t.after(() => fixture.close());
-  const browser = await engine.launch();
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'fr-CA', viewport: { width: 320, height: 760 }, colorScheme: 'light' });
   const page = await context.newPage();
   for (const path of ['/profile', '/profile/admin']) {
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.goto(fixture.origin + path);
-    await page.getByText('表示設定', { exact: true }).click();
     const root = page.locator('html');
     assert.equal(await root.getAttribute('lang'), 'ja');
     assert.equal(await root.getAttribute('dir'), 'ltr');
-    const theme = page.getByLabel('テーマ', { exact: true });
-    await theme.selectOption('system');
+    assert.equal(await page.getByRole('combobox').count(), 0);
+    assert.equal(await root.evaluate((node) => getComputedStyle(node).colorScheme), 'light');
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
-    const metas = page.locator('meta[name="theme-color"]');
-    assert.deepEqual(await metas.evaluateAll((items) => items.map((item) => item.content)), ['#211e1c', '#211e1c']);
-    await theme.selectOption('light');
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.emulateMedia({ colorScheme: 'dark' });
-    assert.equal(await root.getAttribute('data-theme'), 'light');
-    await page.getByLabel('言語', { exact: true }).selectOption('en');
-    assert.equal(await root.getAttribute('lang'), 'en');
+    assert.equal(await root.evaluate((node) => getComputedStyle(node).colorScheme), 'dark');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-    await page.reload();
-    await page.locator('html[data-theme="light"][lang="en"]').waitFor({ state: 'attached' });
-    await page.getByText('Display settings', { exact: true }).click();
-    await page.getByLabel('Theme', { exact: true }).selectOption('system');
-    await page.getByLabel('Language', { exact: true }).selectOption('system');
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
   }
 });

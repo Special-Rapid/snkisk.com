@@ -1,7 +1,6 @@
 export const copy = {
   ja: {
-    profile: 'プロフィール', admin: 'プロフィール編集', options: '表示設定', theme: 'テーマ',
-    system: 'システム設定', light: 'ライト', dark: 'ダーク', language: '言語',
+    profile: 'プロフィール', admin: 'プロフィール編集',
     share: 'プロフィールを共有', qr: 'プロフィールのURLを開くQRコード', copy: 'URLをコピー',
     copied: 'URLをコピーしました', copyError: 'URLを選択してコピーしてください',
     unpublished: 'このプロフィールはまだ公開されていません', unavailable: 'プロフィールを表示できません。時間をおいて再度お試しください',
@@ -22,8 +21,7 @@ export const copy = {
     latest: '変更を破棄して最新を読み込む', limit: 'リンクは30件まで追加できます',
   },
   en: {
-    profile: 'Profile', admin: 'Edit profile', options: 'Display settings', theme: 'Theme',
-    system: 'System', light: 'Light', dark: 'Dark', language: 'Language',
+    profile: 'Profile', admin: 'Edit profile',
     share: 'Share profile', qr: 'QR code for the profile URL', copy: 'Copy URL',
     copied: 'URL copied', copyError: 'Select and copy the URL',
     unpublished: 'This profile has not been published yet', unavailable: 'Unable to display the profile. Try again later',

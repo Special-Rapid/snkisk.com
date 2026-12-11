@@ -1,5 +1,5 @@
 import { blankProfile, limits, normalizeProfile, safeURL } from './model.mjs';
-import { setupPreferences } from './preferences.mjs';
+import { copy } from './copy.mjs';
 
 const get = (id) => document.getElementById(id);
 const editor = get('editor');
@@ -13,7 +13,7 @@ const close = get('close-preview');
 const latest = get('load-latest');
 const retry = get('retry-load');
 
-let strings;
+const strings = copy[document.documentElement.lang];
 let revision = 0;
 let published = null;
 let captured = null;
@@ -124,7 +124,7 @@ function validateFields() {
 
 function renderPreview() {
   const card = document.createElement('article');
-  card.className = 'profile-card';
+  card.className = 'profile-card publication-surface';
   const identity = document.createElement('div');
   identity.className = 'identity';
   if (captured.image) {
@@ -270,14 +270,6 @@ async function publish() {
     refreshMessages();
   }
 }
-
-setupPreferences((translations) => {
-  strings = translations;
-  document.title = strings.admin;
-  refreshRows();
-  refreshMessages();
-  if (dialog.open && captured) renderPreview();
-});
 
 editor.addEventListener('input', (event) => {
   event.target.setCustomValidity?.('');
