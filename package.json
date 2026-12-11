@@ -11,10 +11,13 @@
     "preview": "vite preview",
     "cf:whoami": "npx wrangler whoami",
     "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name pers-2026-profile-page",
-    "test:browser": "npm run build && node --test tests/reduced-motion.browser.mjs"
+    "test:browser": "npm run build && node --test tests/reduced-motion.browser.mjs tests/profile.browser.mjs",
+    "test:profile": "node --test tests/profile.test.mjs"
   },
   "dependencies": {
+    "jose": "6.3.1",
     "motion": "^12.23.24",
+    "qrcode-generator": "2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

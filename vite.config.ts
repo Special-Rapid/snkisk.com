@@ -6,6 +6,13 @@ import { resolve } from 'node:path';
 const publishedFiles = [
   '404.html',
   '_redirects',
+  '_routes.json',
+  'profile-assets/profile.css',
+  'profile-assets/model.mjs',
+  'profile-assets/copy.mjs',
+  'profile-assets/preferences.mjs',
+  'profile-assets/share.mjs',
+  'profile-assets/admin.mjs',
   'llms.txt',
   'media/sources.json',
   'robots.txt',
