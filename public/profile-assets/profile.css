@@ -110,7 +110,7 @@ dialog {
 }
 dialog > * + * { margin-top: 12px; }
 dialog::backdrop { background: var(--veil); }
-.preview-url { display: block; overflow-wrap: anywhere; }
+
 
 @media (min-width: 48rem) {
   .editor-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
@@ -160,13 +160,14 @@ dialog::backdrop { background: var(--veil); }
 }
 .public-page .public-shell {
   position: relative;
-  width: min(100%, 64rem);
+  width: min(100%, 42rem);
   max-width: none;
   min-height: 100svh;
-  padding: clamp(100px, 15.625vw, 160px) 0 clamp(48px, 10vw, 128px);
+  padding: clamp(40px, 7svh, 72px) 0 32px;
 }
+.public-page .public-shell:has(.share):not(:has(.portrait)) { padding-top: 84px; }
 .public-page .profile-card, .profile-footer {
-  width: min(50.25rem, calc(100% - clamp(32px, 14vw, 160px)));
+  width: min(32.375rem, 100% - 32px);
   margin-inline: auto;
 }
 .public-page .profile-card, dialog .publication-surface {
@@ -176,63 +177,70 @@ dialog::backdrop { background: var(--veil); }
   border: none;
   border-radius: 0;
   background: transparent;
-  gap: clamp(32px, 6.6vw, 68px);
+  gap: 24px;
   text-align: center;
 }
 .public-page .identity, .publication-surface .identity {
   display: grid;
   justify-items: center;
-  gap: clamp(22px, 4vw, 40px);
+  gap: 16px;
 }
 .public-page .identity > div, .publication-surface .identity > div { width: 100%; }
 .public-page h1, .publication-surface .identity h3 {
   font-weight: 700;
-  font-size: clamp(2rem, 6.25vw, 4rem);
+  font-size: 1.75rem;
   letter-spacing: .09em;
   line-height: 1.15;
 }
 .public-page .identity p, .publication-surface .identity p {
-  font-size: clamp(1rem, 3.05vw, 2rem);
+  font-size: 1rem;
   color: var(--profile-muted);
   letter-spacing: .12em;
-  margin-top: clamp(12px, 2.4vw, 24px);
+  margin-top: 8px;
 }
 .public-page .portrait, .publication-surface .portrait {
   display: block;
-  width: clamp(132px, 28.6vw, 292px);
+  width: 112px;
   aspect-ratio: 1;
   height: auto;
   border-radius: 50%;
-  border: clamp(4px, .58vw, 6px) solid var(--profile-ring);
+  border: 4px solid var(--profile-ring);
   background: var(--profile-panel);
   box-shadow: 0 8px 24px var(--profile-shadow);
 }
-:is(.public-page, .publication-surface) .public-links { gap: clamp(10px, 2vw, 20px); }
+:is(.public-page, .publication-surface) .public-links { gap: 10px; }
 .public-page .public-links a, .publication-surface .public-links li > div {
   color: var(--profile-ink);
   background: var(--profile-panel);
   border: 1px solid var(--profile-line);
-  border-radius: clamp(18px, 3.7vw, 38px);
-  min-height: clamp(56px, 12.1vw, 124px);
-  padding: clamp(12px, 2vw, 20px) clamp(16px, 5.3vw, 54px);
-  gap: clamp(12px, 5vw, 52px);
-  font-size: clamp(1.0625rem, 3.55vw, 2.3rem);
+  border-radius: 16px;
+  min-height: 68px;
+  padding: 10px 16px;
+  gap: 12px;
+  font-size: 1.0625rem;
   font-weight: 500;
   letter-spacing: .025em;
   text-align: start;
   box-shadow: 0 2px 6px var(--profile-shadow);
 }
 .public-page .public-links a:hover { border-color: var(--profile-focus); }
-.public-page .public-links img { width: clamp(26px, 5.35vw, 54px); height: clamp(26px, 5.35vw, 54px); }
+.link-url {
+  display: block;
+  font-size: .875rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--profile-muted);
+  overflow-wrap: anywhere;
+}
 .outgoing-icon, .share-icon {
   display: block;
   flex: none;
   background: currentColor;
   mask: center / contain no-repeat;
 }
-.public-page .public-links .outgoing-icon {
-  width: clamp(20px, 4.1vw, 42px);
-  height: clamp(20px, 4.1vw, 42px);
+.public-links .outgoing-icon {
+  width: 22px;
+  height: 22px;
   margin-inline-start: auto;
   color: var(--profile-glyph);
   mask-image: url('/profile-assets/arrow-up-right.svg');
@@ -240,15 +248,15 @@ dialog::backdrop { background: var(--veil); }
 .public-page .share {
   position: absolute;
   z-index: 1;
-  top: clamp(22px, 5.85vw, 60px);
-  inset-inline-end: clamp(18px, 6vw, 62px);
+  top: 20px;
+  inset-inline-end: 18px;
   margin: 0;
 }
 .public-page .share summary {
   display: grid;
   place-items: center;
-  width: clamp(48px, 9vw, 92px);
-  height: clamp(48px, 9vw, 92px);
+  width: 48px;
+  height: 48px;
   margin-inline-start: auto;
   padding: 0;
   list-style: none;
@@ -261,8 +269,8 @@ dialog::backdrop { background: var(--veil); }
 .public-page .share summary::-webkit-details-marker { display: none; }
 .public-page .share summary:hover, .public-page .share[open] summary { border-color: var(--profile-focus); }
 .share-icon {
-  width: clamp(23px, 3.9vw, 40px);
-  height: clamp(23px, 3.9vw, 40px);
+  width: 23px;
+  height: 23px;
   mask-image: url('/profile-assets/share-2.svg');
 }
 .public-page .share-content {
@@ -289,9 +297,9 @@ dialog::backdrop { background: var(--veil); }
 .public-page .share-content button:hover { border-color: var(--profile-focus); }
 .public-page :focus-visible, .publication-surface :focus-visible { outline-color: var(--profile-focus); }
 .profile-footer {
-  margin-top: clamp(44px, 9.3vw, 96px);
+  margin-top: 32px;
   text-align: center;
-  font-size: clamp(.9rem, 2.4vw, 1.5rem);
+  font-size: .9rem;
   letter-spacing: .12em;
 }
 .profile-footer a { text-decoration: none; }
@@ -299,19 +307,6 @@ dialog::backdrop { background: var(--veil); }
 .public-page .muted, .publication-surface .muted { color: var(--profile-muted); }
 dialog .publication-surface {
   padding: 20px;
-  gap: 20px;
   border-radius: 16px;
   background: var(--profile-backdrop) center / cover var(--profile-page);
-}
-.publication-surface .identity { gap: 16px; }
-.publication-surface .portrait { width: 104px; }
-.publication-surface .identity h3 { font-size: 1.65rem; }
-.publication-surface .identity p { margin-top: 6px; font-size: 1rem; }
-.publication-surface .public-links { gap: 8px; }
-.publication-surface .public-links li > div {
-  border-radius: 12px;
-  min-height: 52px;
-  padding: 10px 12px;
-  font-size: 1rem;
-  gap: 12px;
 }
