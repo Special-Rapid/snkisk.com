@@ -101,7 +101,7 @@ export default function PortfolioHome({ locale }: { locale: Locale }) {
         <p className={styles.hensyokuNotice}>{text.notice}</p>
       </section>
 
-      <footer className={styles.footer}><p>snkisk / selected work</p><a href="#top">{text.back} <span aria-hidden="true">↑</span></a></footer>
+      <footer className={styles.footer}><p>snkisk / selected work</p><a href="https://status.snkisk.com/" rel="noreferrer">{text.serviceStatus}</a><a href="#top">{text.back} <span aria-hidden="true">↑</span></a></footer>
     </div>
   );
 }
