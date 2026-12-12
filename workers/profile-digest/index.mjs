@@ -21,7 +21,7 @@ async function search(kind, day, request) {
     url.search = new URLSearchParams({ q: query, per_page: 100, page });
     const res = await request(url.href, {
       headers: { 'User-Agent': 'snkisk-profile-digest', Accept: 'application/vnd.github+json' },
-      redirect: 'error', signal: AbortSignal.timeout(12000),
+      redirect: 'manual', signal: AbortSignal.timeout(12000),
     });
     if (!res.ok) throw new Error('GitHub search failed ' + res.status);
     const data = await res.json();
@@ -55,7 +55,7 @@ const schema = {
 
 async function summarize(groups, key, request) {
   const response = await request('https://api.openai.com/v1/responses', {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(45000),
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: 'gpt-6-luna', reasoning: { effort: 'low' }, store: false, max_output_tokens: 1800,

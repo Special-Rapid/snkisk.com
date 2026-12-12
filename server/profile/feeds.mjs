@@ -7,7 +7,7 @@ const maxBytes = 768 * 1024;
 async function readFeed(url) {
   const response = await fetch(url, {
     headers: { 'User-Agent': 'snkisk.com-profile' },
-    redirect: 'error', signal: AbortSignal.timeout(1800),
+    redirect: 'manual', signal: AbortSignal.timeout(1800),
     cf: { cacheEverything: true, cacheTtlByStatus: { '200': 900, '400-599': -1 } },
   });
   if (!response.ok || !response.body) throw new Error('Feed unavailable');

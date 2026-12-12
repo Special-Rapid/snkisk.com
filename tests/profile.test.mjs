@@ -69,7 +69,7 @@ test('profile validation keeps only accepted field values and normalized HTTPS U
 
 import { runDaily } from '../workers/profile-digest/index.mjs';
 import { assignment, record, totals } from '../server/profile/experiment.mjs';
-import { digestPosts, notePosts } from '../server/profile/feeds.mjs';
+import { automaticPosts, digestPosts, notePosts } from '../server/profile/feeds.mjs';
 import { publishSnapshot, readSnapshot } from '../server/profile/storage.mjs';
 import { timeline } from '../public/profile-assets/timeline.mjs';
 import { copy } from '../public/profile-assets/copy.mjs';
@@ -105,6 +105,7 @@ test('daily worker paginates, verifies evidence, uses one low effort response an
   let calls = 0;
   let pages = 0;
   const request = async (url, options) => {
+    assert.equal(options.redirect, 'manual');
     if (url.startsWith('https://api.github.com/search/issues')) return Response.json({ total_count: 0, items: [] });
     if (url.startsWith('https://api.github.com/search/commits')) {
       pages++;
@@ -158,4 +159,11 @@ test('RSS accepts only owner articles, using JST and a bounded excerpt', () => {
   assert.equal(post.summary, 'Text');
   assert.equal(post.date, '2026-12-12T00:00');
   assert.equal(notePosts(xml.replace('sinkaisoku_', 'other')).length, 0);
+});
+
+test('note ignores redirects without following them in Workers', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.redirect('https://example.org/'));
+  assert.deepEqual(await automaticPosts([{ visible: true, url: 'https://note.com/sinkaisoku_' }]), []);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.calls[0].arguments[1].redirect, 'manual');
 });
