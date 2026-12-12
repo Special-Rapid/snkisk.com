@@ -1,6 +1,7 @@
 import { japanMinute } from '../../public/profile-assets/model.mjs';
 
 const owner = 'Special-Rapid';
+const ownerId = 159123579;
 const origin = 'https://github.com/';
 const dayMs = 86400000;
 
@@ -13,7 +14,7 @@ async function search(kind, day, request) {
   const iso = t => new Date(t).toISOString().replace('.000', '');
   const commits = kind === 'commits';
   const range = iso(start) + '..' + iso(start + dayMs - 1000);
-  const query = `author:${owner} ${commits ? 'author-date' : 'is:public created'}:${range}`;
+  const query = `author:${owner} ${commits ? 'user:' + owner + ' author-date' : 'is:public created'}:${range}`;
   const entries = [];
   for (let page = 1; page <= 10; page++) {
     const url = new URL('https://api.github.com/search/' + kind);
@@ -30,8 +31,14 @@ async function search(kind, day, request) {
       const author = commits ? item.author : item.user;
       const date = Date.parse(commits ? item.commit.author.date : item.created_at);
       const match = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:commit\/[a-f0-9]{40}|(?:issues|pull)\/\d+)$/.exec(item.html_url);
-      if (!match || author?.login !== owner || !(date >= start && date < start + dayMs)) continue;
-      if (commits && (item.repository?.private !== false || item.repository.fork || item.parents?.length > 1)) continue;
+      if (!match || author?.id !== ownerId || author.login !== owner || !(date >= start && date < start + dayMs)) continue;
+      if (commits) {
+        // Commit email attribution alone does not authenticate a contributor.
+        const repo = item.repository;
+        if (repo?.owner?.id !== ownerId || repo.owner.login !== owner || repo.full_name !== match[1]
+          || !match[1].startsWith(owner + '/') || repo.private !== false || repo.fork !== false
+          || item.parents?.length > 1) continue;
+      }
       const title = (commits ? item.commit.message : item.title).split(/[\r\n]/)[0].trim().slice(0, 140);
       if (title && !/^Merge pull request /.test(title)) entries.push({ repo: match[1], title, url: item.html_url });
     }

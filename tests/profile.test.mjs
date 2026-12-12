@@ -108,12 +108,15 @@ test('daily worker paginates, verifies evidence, uses one low effort response an
     if (url.startsWith('https://api.github.com/search/issues')) return Response.json({ total_count: 0, items: [] });
     if (url.startsWith('https://api.github.com/search/commits')) {
       pages++;
-      const item = { author: { login: 'Special-Rapid' }, repository: { private: false },
+      const author = { login: 'Special-Rapid', id: 159123579 };
+      const item = { author, repository: { private: false, fork: false, owner: author, full_name: 'Special-Rapid/example' },
         commit: { author: { date: '2026-12-11T15:01:00Z' }, message: 'Update profile\nnever send this body' },
         html_url: 'https://github.com/Special-Rapid/example/commit/' + 'a'.repeat(40) };
       const page = Number(new URL(url).searchParams.get('page'));
-      return Response.json({ total_count: 201, items: page === 3 ? [item] :
-        Array(100).fill({ ...item, repository: { private: true }, commit: { ...item.commit, message: 'private' } }) });
+      const other = { ...item, repository: { ...item.repository, full_name: 'other/example', owner: { login: 'other', id: 1 } },
+        html_url: item.html_url.replace('Special-Rapid', 'other'), commit: { ...item.commit, message: 'untrusted' } };
+      const restricted = { ...item, repository: { ...item.repository, private: true }, commit: { ...item.commit, message: 'private' } };
+      return Response.json({ total_count: 201, items: page === 3 ? [item] : Array(100).fill(page === 1 ? other : restricted) });
     }
     calls++;
     assert.equal(url, 'https://api.openai.com/v1/responses');
