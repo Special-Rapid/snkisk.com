@@ -70,10 +70,10 @@ export async function onProfile({ request, env }) {
     if (method !== 'GET' && method !== 'HEAD') return plain('Method not allowed', 405, { Allow: 'GET, HEAD' });
     try {
       const { profile } = await readSnapshot(env.PROFILE_DB);
-      if (!profile || method === 'HEAD') return html(renderPublic(locale, profile));
+      if (!profile || method === 'HEAD' || profile.timelineEnabled === false) return html(renderPublic(locale, profile));
       const [notes, digests] = await Promise.all([
         automaticPosts(profile.links).catch(() => []),
-        digestPosts(env.PROFILE_DB, profile.links).catch(() => []),
+        profile.githubDigestEnabled === false ? [] : digestPosts(env.PROFILE_DB, profile.links).catch(() => []),
       ]);
       const posts = [...(profile.posts ?? [])];
       for (const item of [...notes, ...digests]) {

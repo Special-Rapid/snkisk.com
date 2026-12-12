@@ -75,12 +75,18 @@ async function summarize(groups, key, request) {
     repos: groups.map(({ repo, url }, i) => ({ repo, url, detail: result.details[i] })) };
 }
 
+async function eligibleRevision(db) {
+  const row = await db.prepare('SELECT revision, document FROM personal_profile WHERE id=1').first();
+  const profile = JSON.parse(row.document);
+  if (!githubVisible(profile) || profile.timelineEnabled === false || profile.githubDigestEnabled === false) return null;
+  return row.revision;
+}
+
 export async function runDaily(env, now, request = fetch) {
   const db = env.PROFILE_DB;
   await db.prepare('DELETE FROM profile_exposures WHERE viewed < ?').bind(now - 30 * dayMs).run();
   const day = japanMinute(now - dayMs).slice(0, 10);
-  const row = await db.prepare('SELECT document FROM personal_profile WHERE id=1').first();
-  if (!githubVisible(JSON.parse(row.document))) return 'hidden';
+  if (await eligibleRevision(db) === null) return 'hidden';
   if (!env.OPENAI_API_KEY) throw new Error('Missing OpenAI binding');
   const lease = crypto.randomUUID();
   const lock = await db.prepare(`INSERT INTO profile_digests(day, lease, expires) VALUES (?,?,?)
@@ -96,9 +102,13 @@ export async function runDaily(env, now, request = fetch) {
   }
   if (!groups.size) return 'empty';
   const selected = [...groups.values()].sort((a,b) => b.titles.length - a.titles.length).slice(0, 5);
+  if (await eligibleRevision(db) === null) return 'hidden';
   const document = await summarize(selected, env.OPENAI_API_KEY, request);
-  const result = await db.prepare('UPDATE profile_digests SET document=? WHERE day=? AND lease=? AND document IS NULL')
-    .bind(JSON.stringify(document), day, lease).run();
+  const revision = await eligibleRevision(db);
+  if (revision === null) return 'hidden';
+  const result = await db.prepare(`UPDATE profile_digests SET document=? WHERE day=? AND lease=? AND document IS NULL
+    AND EXISTS (SELECT 1 FROM personal_profile WHERE id=1 AND revision=?)`)
+    .bind(JSON.stringify(document), day, lease, revision).run();
   return result.meta.changes ? 'published' : 'superseded';
 }
 
