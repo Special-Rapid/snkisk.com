@@ -204,6 +204,8 @@ test('publish an announcement and a linked post, filter the timeline and measure
   await page.getByLabel('Destination URL').fill('https://github.com/Special-Rapid');
   await click('Add announcement');
   await page.getByLabel('Headline').fill('週末のお知らせ');
+  const body = '<SCRIPT>example</SCRIPT> & <b>文字</b>';
+  await page.getByLabel('Body (optional)').fill(body);
   await page.getByLabel('Post date').fill('2026-12-12T12:00');
   await click('Add post');
   await page.getByLabel('Service name').fill('Instagram');
@@ -214,6 +216,8 @@ test('publish an announcement and a linked post, filter the timeline and measure
   await click('Preview publication');
   const dialog = page.getByRole('dialog');
   await dialog.getByText('週末のお知らせ').waitFor();
+  assert.equal(await dialog.locator('[data-source="notice"] p').textContent(), body);
+  assert.equal(await dialog.locator('.post script, .post b').count(), 0);
   assert.equal(await dialog.locator('a').count(), 0);
   await click('Save and publish');
   await page.getByText('Changes published', { exact: true }).waitFor();
@@ -227,6 +231,8 @@ test('publish an announcement and a linked post, filter the timeline and measure
   await page.goto(fixture.origin + '/profile');
   assert.equal((await view).status(), 200);
   assert.deepEqual(await page.locator('.post h4').allTextContents(), [digest.title, '週末のお知らせ', '京都を散歩']);
+  assert.equal(await page.locator('[data-source="notice"] p').textContent(), body);
+  assert.equal(await page.locator('[data-source="notice"] :is(script,b,a)').count(), 0);
   await click('Announcement');
   assert.equal(await page.locator('.post-day:visible').count(), 1);
   await click('All');

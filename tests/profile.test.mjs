@@ -90,7 +90,9 @@ test('announcements allow empty links, reject invalid data and survive legacy cl
   for (const change of [{ url: 'http://example.com' }, { source: 'X' }, { date: '2026-02-30T09:30' }]) {
     assert.equal(normalizeProfile({ ...base, posts: [{ ...manual, ...change }] }), null);
   }
-  assert.doesNotMatch(timeline([manual], copy.ja), /<script>|<a /);
+  const markup = timeline([manual], copy.ja);
+  assert.ok(markup.includes('&#60;script&#62;alert(1)&#60;/script&#62;'));
+  assert.doesNotMatch(markup, /<a\s/i);
   assert.equal(await publishSnapshot(db, 1, { ...base, posts: [] }), 2);
 });
 
