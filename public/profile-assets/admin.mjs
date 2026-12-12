@@ -128,7 +128,7 @@ function renderPreview() {
   const identity = document.createElement('div');
   identity.className = 'identity';
   if (captured.image) {
-    const image = new Image(104, 104);
+    const image = new Image(112, 112);
     image.className = 'portrait';
     image.alt = '';
     image.src = captured.image;
@@ -161,11 +161,14 @@ function renderPreview() {
       const name = document.createElement('span');
       name.textContent = link.label;
       const destination = document.createElement('small');
-      destination.className = 'muted preview-url';
+      destination.className = 'link-url';
       destination.textContent = link.url;
-      const text = document.createElement('div');
+      const arrow = document.createElement('span');
+      arrow.className = 'outgoing-icon';
+      arrow.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
       text.append(name, destination);
-      row.append(text);
+      row.append(text, arrow);
       item.append(row);
       items.append(item);
     }

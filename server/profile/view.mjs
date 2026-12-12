@@ -35,12 +35,13 @@ function publicCard(profile, t) {
   const links = profile.links.filter((item) => item.visible);
   return `<article class="profile-card">
     <div class="identity">
-      ${profile.image ? `<img class="portrait" src="${escape(profile.image)}" alt="" width="292" height="292" decoding="async" fetchpriority="high">` : ''}
+      ${profile.image ? `<img class="portrait" src="${escape(profile.image)}" alt="" width="112" height="112" decoding="async" fetchpriority="high">` : ''}
       <div><h1>${escape(profile.name)}</h1>${profile.bio ? `<p>${escape(profile.bio)}</p>` : ''}</div>
     </div>
     ${links.length ? `<ul class="public-links">${links.map(({ label, url, icon }) => `<li>
       <a href="${escape(url)}">${icon ? `<img src="${escape(icon)}" alt="" width="24" height="24" loading="lazy">` : ''}
-        <span>${escape(label)}</span><span class="outgoing-icon" aria-hidden="true"></span>
+        <span><span>${escape(label)}</span><small class="link-url">${escape(url)}</small></span>
+        <span class="outgoing-icon" aria-hidden="true"></span>
       </a></li>`).join('')}</ul>` : `<p class="muted">${label(t, 'noLinks')}</p>`}
   </article>`;
 }

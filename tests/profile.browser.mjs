@@ -130,3 +130,48 @@ test('profile uses the browser language and follows the OS appearance without se
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
   }
 });
+
+test('preview and public rows show the same destinations at a compact scale', async (t) => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 800 } });
+  await page.route('https://images.snkisk.com/**', route => route.fulfill({
+    path: 'public/profile-assets/profile-background.webp', contentType: 'image/webp',
+  }));
+  await page.goto(fixture.origin + '/profile/admin');
+  await page.getByLabel('Display name', { exact: true }).fill('新快速');
+  const titles = ['Note', 'X', 'GitHub', 'Facebook'];
+  const urls = titles.map(title => 'https://example.com/' + title + '?a=1&b=2');
+  for (const [i, title] of titles.entries()) {
+    await page.getByRole('button', { name: 'Add link' }).click();
+    await page.getByLabel('Link label').last().fill(title);
+    await page.getByLabel('Destination URL').last().fill(urls[i]);
+  }
+  await page.getByRole('button', { name: 'Preview publication' }).click();
+  const card = page.locator('.profile-card');
+  const metrics = () => card.evaluate(node => [...node.querySelectorAll('.portrait, .identity > div > :first-child, .public-links li, .link-url, .outgoing-icon')]
+    .map(el => [getComputedStyle(el).fontSize, el.offsetWidth, el.offsetHeight]));
+  const preview = await metrics();
+  assert.deepEqual(await card.locator('.link-url').allTextContents(), urls);
+  assert.equal(await card.locator('a').count(), 0);
+  const evidence = process.env.PROFILE_EVIDENCE_DIR;
+  if (evidence) await page.screenshot({ path: evidence + '/preview.png' });
+  await page.getByRole('button', { name: 'Save and publish' }).click();
+  await page.getByText('Changes published', { exact: true }).waitFor();
+  await page.goto(fixture.origin + '/profile');
+  assert.deepEqual(await metrics(), preview);
+  assert.deepEqual(await card.locator('.link-url').allTextContents(), urls);
+  assert.deepEqual(await card.locator('a').evaluateAll(rows => rows.map(a => a.href)), urls);
+  assert.ok(await card.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+  if (evidence) await page.screenshot({ path: evidence + '/public.png' });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  if (evidence) await page.screenshot({ path: evidence + '/narrow.png', fullPage: true });
+  await card.locator('.link-url').first().evaluate(el => {
+    el.textContent += 'a'.repeat(256);
+    document.documentElement.style.fontSize = '200%';
+  });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+});
