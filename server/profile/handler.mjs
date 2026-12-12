@@ -1,3 +1,5 @@
+import { automaticPosts, digestPosts } from './feeds.mjs';
+import { assignment, record, totals } from './experiment.mjs';
 import { resolveLocale } from '../../public/profile-assets/copy.mjs';
 import { normalizeProfile } from '../../public/profile-assets/model.mjs';
 import { isAdministrator } from './auth.mjs';
@@ -56,11 +58,29 @@ export async function onProfile({ request, env }) {
   const plain = (text, status, headers) => reply(request, text, status, 'text/plain; charset=utf-8', headers);
   const html = (text, status = 200) => reply(request, text, status, 'text/html; charset=utf-8', { Vary: 'Accept-Language' });
   const locale = resolveLocale(request.headers.get('Accept-Language')?.split(',')[0].split(';')[0].trim());
+  const measure = /^\/profile\/measure\/(view|click)$/.exec(path);
+  if (measure) {
+    if (method !== 'POST' || request.headers.get('Origin') !== url.origin) return plain('', 403);
+    try {
+      const saved = await record(env.PROFILE_DB, request.headers.get('X-Profile-View') ?? '', measure[1]);
+      return plain('', saved ? 200 : 400);
+    } catch { return plain('', 503); }
+  }
   if (path === '/profile') {
     if (method !== 'GET' && method !== 'HEAD') return plain('Method not allowed', 405, { Allow: 'GET, HEAD' });
     try {
       const { profile } = await readSnapshot(env.PROFILE_DB);
-      return html(renderPublic(locale, profile));
+      if (!profile || method === 'HEAD') return html(renderPublic(locale, profile));
+      const [notes, digests] = await Promise.all([
+        automaticPosts(profile.links).catch(() => []),
+        digestPosts(env.PROFILE_DB, profile.links).catch(() => []),
+      ]);
+      const posts = [...(profile.posts ?? [])];
+      for (const item of [...notes, ...digests]) {
+        if (!posts.some(post => post.url === item.url)) posts.push(item);
+      }
+      const experiment = posts.some(post => post.repos) ? await assignment(env.PROFILE_DB).catch(() => ({})) : {};
+      return html(renderPublic(locale, profile, undefined, posts, experiment));
     } catch {
       return html(renderPublic(locale, null, 'unavailable'), 503);
     }
@@ -77,7 +97,11 @@ export async function onProfile({ request, env }) {
 
   if (method !== 'GET' && method !== 'PUT') return json({ error: 'method' }, 405, { Allow: 'GET, PUT' });
   try {
-    if (method === 'GET') return json(await readSnapshot(env.PROFILE_DB));
+    if (method === 'GET') {
+      const snapshot = await readSnapshot(env.PROFILE_DB);
+      if (url.searchParams.has('report')) snapshot.report = await totals(env.PROFILE_DB).catch(() => null);
+      return json(snapshot);
+    }
     if (request.headers.get('Origin') !== url.origin) return json({ error: 'origin' }, 403);
     if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
       return json({ error: 'content-type' }, 415);

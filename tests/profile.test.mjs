@@ -66,3 +66,96 @@ test('profile validation keeps only accepted field values and normalized HTTPS U
   assert.equal(normalizeProfile({ ...profile, bio: 'Two\nlines' }), null);
   assert.equal(normalizeProfile({ ...profile, image: 'http://example.com/avatar.jpg' }), null);
 });
+
+import { runDaily } from '../workers/profile-digest/index.mjs';
+import { assignment, record, totals } from '../server/profile/experiment.mjs';
+import { digestPosts, notePosts } from '../server/profile/feeds.mjs';
+import { publishSnapshot, readSnapshot } from '../server/profile/storage.mjs';
+import { timeline } from '../public/profile-assets/timeline.mjs';
+import { copy } from '../public/profile-assets/copy.mjs';
+
+const account = { label: 'Github', url: 'https://github.com/Special-Rapid', visible: true, icon: '' };
+const manual = { source: 'notice', date: '2026-12-12T12:00', title: '更新', url: '', image: '', summary: '<script>alert(1)</script>' };
+const base = { name: '新快速', image: '', bio: '', links: [account] };
+
+test('announcements allow empty links, reject invalid data and survive legacy clients', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  const db = env.PROFILE_DB;
+  const profile = normalizeProfile({ ...base, posts: [manual, manual] });
+  assert.equal(profile.posts.length, 2);
+  assert.equal(await publishSnapshot(db, 0, profile), 1);
+  assert.equal(await publishSnapshot(db, 1, base), null);
+  assert.equal((await readSnapshot(db)).profile.posts.length, 2);
+  for (const change of [{ url: 'http://example.com' }, { source: 'X' }, { date: '2026-02-30T09:30' }]) {
+    assert.equal(normalizeProfile({ ...base, posts: [{ ...manual, ...change }] }), null);
+  }
+  const markup = timeline([manual], copy.ja);
+  assert.ok(markup.includes('&#60;script&#62;alert(1)&#60;/script&#62;'));
+  assert.doesNotMatch(markup, /<a\s/i);
+  assert.equal(await publishSnapshot(db, 1, { ...base, posts: [] }), 2);
+});
+
+test('daily worker paginates, verifies evidence, uses one low effort response and deduplicates concurrent runs', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  env.OPENAI_API_KEY = 'fixture';
+  const db = env.PROFILE_DB;
+  const now = Date.parse('2026-12-12T15:25:00Z');
+  let calls = 0;
+  let pages = 0;
+  const request = async (url, options) => {
+    if (url.startsWith('https://api.github.com/search/issues')) return Response.json({ total_count: 0, items: [] });
+    if (url.startsWith('https://api.github.com/search/commits')) {
+      pages++;
+      const author = { login: 'Special-Rapid', id: 159123579 };
+      const item = { author, repository: { private: false, fork: false, owner: author, full_name: 'Special-Rapid/example' },
+        commit: { author: { date: '2026-12-11T15:01:00Z' }, message: 'Update profile\nnever send this body' },
+        html_url: 'https://github.com/Special-Rapid/example/commit/' + 'a'.repeat(40) };
+      const page = Number(new URL(url).searchParams.get('page'));
+      const other = { ...item, repository: { ...item.repository, full_name: 'other/example', owner: { login: 'other', id: 1 } },
+        html_url: item.html_url.replace('Special-Rapid', 'other'), commit: { ...item.commit, message: 'untrusted' } };
+      const restricted = { ...item, repository: { ...item.repository, private: true }, commit: { ...item.commit, message: 'private' } };
+      return Response.json({ total_count: 201, items: page === 3 ? [item] : Array(100).fill(page === 1 ? other : restricted) });
+    }
+    calls++;
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'gpt-6-luna');
+    assert.equal(body.reasoning.effort, 'low');
+    assert.deepEqual(JSON.parse(body.input), [{ repo: 'Special-Rapid/example', titles: ['Update profile'] }]);
+    const text = JSON.stringify({ title: '更新', summary: '紹介文を更新', details: ['説明を追加'] });
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+  };
+  assert.equal(await runDaily(env, now, request), 'hidden');
+  await publishSnapshot(db, 0, base);
+  const run = () => runDaily(env, now, request);
+  assert.deepEqual((await Promise.all([run(),run()])).sort(), ['already processed','published']);
+  assert.equal(pages, 3);
+  assert.equal(calls, 1);
+  const posts = await digestPosts(db, base.links);
+  assert.equal(posts[0].date, '2026-12-12T23:59');
+  assert.equal((await digestPosts(db, [])).length, 0);
+  assert.match(timeline(posts, copy.ja, 'A'), /activity-art/);
+  assert.match(timeline(posts, copy.ja, 'B'), /説明を追加/);
+  await assert.rejects(runDaily(env, now + 86400000, async () => Response.json({ incomplete_results: true })));
+  assert.equal((await digestPosts(db, base.links)).length, 1);
+});
+
+test('measurement handles replay and out of order events, rejects forged tickets', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  const db = env.PROFILE_DB;
+  const { variant, ticket } = await assignment(db);
+  assert.equal(await record(db, (variant === 'A' ? 'B' : 'A') + ticket.slice(1), 'click'), false);
+  for (const action of ['click','view','click']) assert.equal(await record(db, ticket, action), true);
+  assert.deepEqual({ ...(await totals(db))[0] }, { variant, views: 1, clicks: 1 });
+});
+
+test('RSS accepts only owner articles, using JST and a bounded excerpt', () => {
+  const xml = '<item><link>https://note.com/sinkaisoku_/n/n123</link><title>Post</title><description><![CDATA[<b>Text</b>]]></description><pubDate>Fri, 11 Dec 2026 15:00:00 GMT</pubDate></item>';
+  const [post] = notePosts(xml);
+  assert.equal(post.summary, 'Text');
+  assert.equal(post.date, '2026-12-12T00:00');
+  assert.equal(notePosts(xml.replace('sinkaisoku_', 'other')).length, 0);
+});

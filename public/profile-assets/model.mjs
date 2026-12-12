@@ -1,5 +1,5 @@
 export const profileURL = 'https://snkisk.com/profile';
-export const limits = { name: 64, bio: 160, label: 80, url: 2048, links: 30 };
+export const limits = { name: 64, bio: 160, label: 80, url: 2048, links: 30, posts: 24 };
 export const blankProfile = {
   name: '',
   bio: '',
@@ -37,5 +37,34 @@ export function normalizeProfile(value) {
     if (!label || label.length > limits.label || !url || (icon && !safeURL(icon))) return null;
     links.push({ label, url, icon: icon ? safeURL(icon) : '', visible: item.visible });
   }
-  return { name, bio, image: image ? safeURL(image) : '', links };
+  const profile = { name, bio, image: image ? safeURL(image) : '', links };
+  if (value.posts !== undefined) {
+    if (!Array.isArray(value.posts) || value.posts.length > limits.posts) return null;
+    const posts = value.posts.map(normalizePost);
+    if (posts.includes(null)) return null;
+    const urls = posts.map(item => item.url).filter(Boolean);
+    if (new Set(urls).size !== urls.length) return null;
+    profile.posts = posts;
+  }
+  return profile;
+}
+
+// The editor and public date headings both use Japan Standard Time.
+export function japanMinute(timestamp) {
+  return new Date(timestamp + 9 * 3600000).toISOString().slice(0, 16);
+}
+
+export function normalizePost(item) {
+  if (!item || !['source', 'title', 'summary', 'url', 'image', 'date'].every(key => typeof item[key] === 'string')) return null;
+  const source = item.source.trim();
+  const title = item.title.trim();
+  const summary = item.summary.trim();
+  const url = safeURL(item.url.trim());
+  const image = item.image.trim();
+  const date = item.date;
+  const time = Date.parse(date + ':00+09:00');
+  if (!source || source.length > 32 || !title || title.length > 120 || summary.length > 300
+    || (!url && (source !== 'notice' || item.url.trim())) || (image && !safeURL(image)) || !/^[1-9]\d{3}-\d\d-\d\dT\d\d:\d\d$/.test(date)
+    || !Number.isFinite(time) || japanMinute(time) !== date) return null;
+  return { source, title, summary, url: url || '', image: image ? safeURL(image) : '', date };
 }

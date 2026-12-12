@@ -1,4 +1,5 @@
-import { blankProfile, limits, normalizeProfile, safeURL } from './model.mjs';
+import { timeline } from './timeline.mjs';
+import { japanMinute, blankProfile, limits, normalizeProfile, safeURL } from './model.mjs';
 import { copy } from './copy.mjs';
 
 const get = (id) => document.getElementById(id);
@@ -87,7 +88,69 @@ function makeRow(link = { label: '', url: '', icon: '', visible: true }) {
   return row;
 }
 
+const posts = get('post-fields');
+
+function syncPosts() {
+  const full = posts.children.length >= limits.posts;
+  get('add-notice').disabled = get('add-post').disabled = full;
+  get('post-limit').hidden = !full;
+  [...posts.children].forEach((row, i) => {
+    const kind = row.dataset.kind === 'notice' ? strings.notice : strings.post;
+    row.querySelector('legend').textContent = kind + ' ' + (i + 1);
+  });
+}
+
+function postFields(post) {
+  const notice = post.source === 'notice';
+  const row = document.createElement('fieldset');
+  row.className = 'link-row link-fields';
+  row.dataset.kind = notice ? 'notice' : 'link';
+  row.append(document.createElement('legend'));
+  function field(name, label, type, max, required = true) {
+    const wrapper = document.createElement('label');
+    const input = document.createElement(type === 'textarea' ? 'textarea' : 'input');
+    if (type !== 'textarea') input.type = type;
+    input.dataset.postField = name;
+    input.value = post[name] ?? '';
+    input.required = required;
+    if (max) input.maxLength = max;
+    wrapper.append(strings[label], input);
+    row.append(wrapper);
+  }
+  if (!notice) field('source', 'source', 'text', 32);
+  field('title', 'title', 'text', 120);
+  field('date', 'date', 'datetime-local');
+  field('url', notice ? 'optionalUrl' : 'destination', 'url', limits.url, !notice);
+  field('summary', 'summary', 'textarea', 300, false);
+  field('image', 'cover', 'url', limits.url, false);
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = strings.remove;
+  remove.addEventListener('click', () => {
+    const focus = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    syncPosts();
+    updateStatus();
+    (focus?.querySelector('input') ?? get('add-notice')).focus();
+  });
+  row.append(remove);
+  return row;
+}
+
+for (const kind of ['post','notice']) {
+  get('add-' + kind).addEventListener('click', () => {
+    if (posts.children.length >= limits.posts) return;
+    const row = postFields({ source: kind === 'notice' ? 'notice' : '', date: japanMinute(Date.now()) });
+    posts.append(row);
+    syncPosts();
+    updateStatus();
+    row.querySelector('input').focus();
+  });
+}
+
 function setFields(profile) {
+  posts.replaceChildren(...(profile.posts ?? []).map(postFields));
+  syncPosts();
   for (const name of ['name', 'bio', 'image']) editor.elements[name].value = profile[name];
   list.replaceChildren(...profile.links.map(makeRow));
   removed = null;
@@ -101,7 +164,14 @@ function collectFields() {
     const fields = Object.fromEntries(['label', 'url', 'icon'].map((name) => [name, row.querySelector(`[name="${name}"]`).value]));
     return { ...fields, visible: row.querySelector('[name="visible"]').checked };
   });
-  return { ...fields, links };
+  const result = { ...fields, links };
+  if (posts.children.length || published?.posts) {
+    result.posts = [...posts.children].map(row => ({
+      source: 'notice',
+      ...Object.fromEntries([...row.querySelectorAll('[data-post-field]')].map(input => [input.dataset.postField, input.value])),
+    }));
+  }
+  return result;
 }
 
 function updateStatus() {
@@ -118,6 +188,15 @@ function validateFields() {
     else if (input.type === 'url' && input.value.trim() && !safeURL(input.value.trim())) {
       input.setCustomValidity(strings.https);
     }
+  }
+  for (const input of posts.querySelectorAll('[data-post-field="source"]')) {
+    if (input.value.trim() === 'notice') input.setCustomValidity(strings.invalid);
+  }
+  const destinations = new Set();
+  for (const field of posts.querySelectorAll('[data-post-field="url"]')) {
+    const url = safeURL(field.value.trim());
+    if (url && destinations.has(url)) field.setCustomValidity(strings.duplicate);
+    destinations.add(url);
   }
   return editor.reportValidity();
 }
@@ -179,6 +258,7 @@ function renderPreview() {
     text.textContent = strings.noLinks;
     card.append(text);
   }
+  card.insertAdjacentHTML('beforeend', timeline(captured.posts ?? [], strings, 'A', true));
   preview.replaceChildren(card);
 }
 
@@ -200,7 +280,7 @@ async function loadProfile(recoverConflict = false) {
   if (recoverConflict) publicationMessage = 'loading';
   refreshMessages();
   try {
-    const response = await fetch('/profile/admin/api', { redirect: 'manual', signal: AbortSignal.timeout(12000) });
+    const response = await fetch('/profile/admin/api?report', { redirect: 'manual', signal: AbortSignal.timeout(12000) });
     if (response.status === 403 || response.type === 'opaqueredirect') {
       loadMessage = 'authError';
       if (recoverConflict) publicationMessage = 'authError';
@@ -211,6 +291,14 @@ async function loadProfile(recoverConflict = false) {
     revision = current.revision;
     published = current.profile;
     setFields(published ?? blankProfile);
+    if (current.report) {
+      const metrics = get('metrics');
+      metrics.hidden = false;
+      metrics.querySelector('p').textContent = strings.metrics + ' · ' + ['A', 'B'].map(variant => {
+        const { clicks, views } = current.report.find(row => row.variant === variant) ?? { clicks: 0, views: 0 };
+        return variant + ' ' + views + ' / ' + clicks + ' (' + (views ? (100 * clicks / views).toFixed(1) + '%' : '—') + ')';
+      }).join(' · ');
+    }
     editor.hidden = false;
     get('load-state').hidden = true;
     if (recoverConflict) dialog.close();
