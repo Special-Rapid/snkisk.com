@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium, webkit } from 'playwright';
-import { profileURL } from '../public/profile-assets/model.mjs';
+import { normalizeProfile, profileURL } from '../public/profile-assets/model.mjs';
 import { profileBrowserFixture } from './support/profile-fixture.mjs';
 
 const engine = process.env.PROFILE_BROWSER === 'webkit' ? webkit : chromium;
@@ -261,5 +261,58 @@ test('publish an announcement and a linked post, filter the timeline and measure
     assert.deepEqual(await page.locator('.post:visible h4').allTextContents(), [digest.title]);
     await click('All');
     if (process.env.PROFILE_EVIDENCE_DIR) await page.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/feed-' + width + '.png', fullPage: true });
+  }
+});
+
+test('recent posts switches preserve independent preferences and preview visibility', async t => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const profile = { name: '新快速', bio: '', image: '', links: [],
+    posts: [{ source: 'notice', title: 'お知らせ本文', date: '2026-12-11T14:00', url: '', image: '', summary: '' }] };
+  await fixture.env.PROFILE_DB.prepare('UPDATE personal_profile SET document=? WHERE id=1').bind(JSON.stringify(normalizeProfile(profile))).run();
+  for (const [locale, colorScheme, width] of [['ja-JP','light',320], ['en-US','dark',1440]]) {
+    const page = await browser.newPage({ locale, colorScheme, viewport: { width, height: 800 } });
+    await page.goto(fixture.origin + '/profile/admin');
+    const master = page.getByRole('switch', { name: /最近の投稿を表示|Show recent posts/ });
+    const digest = page.getByRole('switch', { name: /GitHub/ });
+    const preview = () => page.locator('#show-preview').click();
+    const save = async () => {
+      await page.locator('#confirm-publish').click();
+      await page.locator('dialog').waitFor({ state: 'hidden' });
+      await page.reload();
+      await master.waitFor();
+    };
+    await master.waitFor();
+    assert.equal(await master.isChecked(), true);
+    assert.equal(await digest.isChecked(), true);
+    await preview();
+    assert.ok(await page.locator('#confirm-publish').isDisabled());
+    await page.locator('#close-preview').click();
+    await digest.press('Space');
+    await preview();
+    assert.equal(await page.locator('#preview-card .post').count(), 1);
+    await page.locator('#close-preview').click();
+    await page.locator('.feed-settings label').first().click();
+    await preview();
+    assert.equal(await page.locator('#preview-card .post').count(), 0);
+    await save();
+    assert.equal(await master.isChecked(), false);
+    assert.equal(await digest.isChecked(), false);
+    assert.equal(await page.locator('[data-post-field="title"]').inputValue(), 'お知らせ本文');
+    await master.press('Space');
+    assert.equal(await digest.isChecked(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (process.env.PROFILE_EVIDENCE_DIR) await page.locator('.feed-settings').screenshot({
+      path: process.env.PROFILE_EVIDENCE_DIR + '/switch-' + width + '.png' });
+    await preview();
+    await save();
+    assert.equal(await digest.isChecked(), false);
+    await digest.press('Space');
+    await preview();
+    await save();
+    assert.equal(await digest.isChecked(), true);
+    await page.close();
   }
 });

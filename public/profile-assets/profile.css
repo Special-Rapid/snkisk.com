@@ -412,3 +412,38 @@ a .post-copy { grid-column: 1; }
   .public-page .timeline { margin: 0; padding-left: 3vw; border-left: 1px solid var(--profile-line); min-height: 80svh; }
   .timeline h2 { font-size: 1.9rem; }
 }
+
+.feed-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.feed-settings p + label { margin-top: 12px; }
+.feed-settings input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border: 2px solid var(--muted);
+  border-radius: 16px;
+  padding: 3px;
+  margin: 0;
+  cursor: pointer;
+}
+.feed-settings input::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.feed-settings input:checked { background: var(--accent); border-color: var(--accent); }
+.feed-settings input:checked::before { margin-inline-start: auto; background: var(--accent-ink); }
+@media (forced-colors: active) {
+  .feed-settings input[role="switch"] { appearance: auto; }
+}

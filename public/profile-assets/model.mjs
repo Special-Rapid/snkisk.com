@@ -46,6 +46,11 @@ export function normalizeProfile(value) {
     if (new Set(urls).size !== urls.length) return null;
     profile.posts = posts;
   }
+  for (const key of ['timelineEnabled', 'githubDigestEnabled']) {
+    if (value[key] === undefined) continue;
+    if (typeof value[key] !== 'boolean') return null;
+    profile[key] = value[key];
+  }
   return profile;
 }
 

@@ -167,3 +167,71 @@ test('note ignores redirects without following them in Workers', async t => {
   assert.equal(fetch.mock.callCount(), 1);
   assert.equal(fetch.mock.calls[0].arguments[1].redirect, 'manual');
 });
+
+test('timeline and digest switches gate automatic and manual content without erasing it', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  const db = env.PROFILE_DB;
+  const note = { ...account, label: 'note', url: 'https://note.com/sinkaisoku_' };
+  const saved = { ...base, links: [account, note], posts: [manual] };
+  const rss = t.mock.method(globalThis, 'fetch', async () => new Response('<rss/>'));
+  const digest = { title: 'Daily', summary: 'Summary', repos: [{ repo: 'Special-Rapid/demo',
+    url: 'https://github.com/Special-Rapid/demo/pull/1', detail: 'Published' }] };
+  await db.prepare("INSERT INTO profile_digests VALUES ('2026-12-12','test',0,?)").bind(JSON.stringify(digest)).run();
+  let revision = 0;
+  for (const timelineEnabled of [false, true]) {
+    for (const githubDigestEnabled of [false, true]) {
+      const profile = normalizeProfile({ ...saved, timelineEnabled, githubDigestEnabled });
+      assert.equal(await publishSnapshot(db, revision, profile), ++revision);
+      const before = rss.mock.callCount();
+      const response = await onProfile({ request: new Request(profileURL), env });
+      const html = await response.text();
+      assert.equal(rss.mock.callCount() - before, Number(timelineEnabled));
+      assert.ok(html.includes(account.url));
+      assert.equal(html.includes('data-source="notice"'), timelineEnabled);
+      assert.equal(html.includes('data-digest'), timelineEnabled && githubDigestEnabled);
+      assert.equal(html.includes('with-feed'), timelineEnabled);
+      if (!timelineEnabled || !githubDigestEnabled) {
+        assert.equal(await runDaily(env, Date.now(), () => assert.fail('unexpected fetch')), 'hidden');
+      }
+      for (const key of ['timelineEnabled', 'githubDigestEnabled']) {
+        const legacy = { ...profile };
+        delete legacy[key];
+        assert.equal(await publishSnapshot(db, revision, legacy), null);
+        assert.equal(normalizeProfile({ ...profile, [key]: 'false' }), null);
+      }
+    }
+  }
+  assert.deepEqual((await readSnapshot(db)).profile.posts, [manual]);
+});
+
+test('turning off during search prevents inference and stopping during inference prevents publication', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  env.OPENAI_API_KEY = 'fixture';
+  const db = env.PROFILE_DB;
+  let revision = 0;
+  const now = Date.parse('2026-12-12T15:25:00Z');
+  for (const stage of ['search', 'inference']) {
+    assert.equal(await publishSnapshot(db, revision, { ...base, timelineEnabled: true, githubDigestEnabled: true }), ++revision);
+    const stop = async () => {
+      const profile = { ...base, timelineEnabled: stage !== 'inference', githubDigestEnabled: stage !== 'search' };
+      assert.equal(await publishSnapshot(db, revision, profile), ++revision);
+    };
+    const result = await runDaily(env, now + revision * 1000000, async url => {
+      if (url.includes('/issues')) return Response.json({ total_count: 1, items: [{
+        user: { login: 'Special-Rapid', id: 159123579 }, created_at: '2026-12-12T03:00:00Z',
+        title: 'Activity', html_url: 'https://github.com/Special-Rapid/demo/issues/1' }] });
+      if (url.includes('/commits')) {
+        if (stage === 'search') await stop();
+        return Response.json({ total_count: 0, items: [] });
+      }
+      assert.equal(stage, 'inference');
+      await stop();
+      const text = JSON.stringify({ title: 'Daily', summary: 'Summary', details: ['Detail'] });
+      return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+    });
+    assert.equal(result, 'hidden');
+    assert.deepEqual(await digestPosts(db, base.links), []);
+  }
+});

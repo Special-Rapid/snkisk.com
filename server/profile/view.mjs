@@ -104,7 +104,17 @@ export function renderEditor(locale) {
           <div class="section-heading"><h2>${t.recent}</h2>
             <div class="dialog-actions"><button type="button" id="add-notice">${t.addNotice}</button>
             <button type="button" id="add-post">${t.addPost}</button></div></div>
-          <p class="muted">${t.automatic}</p>
+          <div class="feed-settings">
+            <p class="muted">${t.switchSave}</p>
+            <label><span>${t.timelineSwitch}</span>
+              <input id="timelineEnabled" type="checkbox" role="switch" aria-describedby="timeline-hint" checked>
+            </label>
+            <p id="timeline-hint" class="muted">${t.timelineHint}</p>
+            <label><span>${t.digestSwitch}</span>
+              <input id="githubDigestEnabled" type="checkbox" role="switch" aria-describedby="digest-hint" checked>
+            </label>
+            <p id="digest-hint" class="muted">${t.digestHint}</p>
+          </div>
           <div id="post-fields"></div><p hidden id="post-limit">${t.limitPosts}</p>
           <details id="metrics" hidden><summary>${t.report}</summary><p></p></details>
         </section>
@@ -117,6 +127,7 @@ export function renderEditor(locale) {
     <dialog id="publication" aria-labelledby="preview-heading">
       <h2 id="preview-heading">${t.preview}</h2>
       <div id="preview-card"></div>
+      <p id="feed-preview"></p>
       <p class="muted">${t.scope}</p>
       <p id="publication-status" role="status"></p>
       <div class="dialog-actions">
