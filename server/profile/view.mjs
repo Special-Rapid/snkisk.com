@@ -5,6 +5,7 @@ import { limits, profileURL } from '../../public/profile-assets/model.mjs';
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (value) => value.replace(/[&<>"']/g, (character) => entities[character]);
 const label = (t, key) => `<span>${escape(t[key])}</span>`;
+const newTab = (t) => `target="_blank" rel="noopener noreferrer" title="${escape(t.newTab)}"`;
 const qr = qrcode(0, 'M');
 qr.addData(profileURL);
 qr.make();
@@ -39,7 +40,7 @@ function publicCard(profile, t) {
       <div><h1>${escape(profile.name)}</h1>${profile.bio ? `<p>${escape(profile.bio)}</p>` : ''}</div>
     </div>
     ${links.length ? `<ul class="public-links">${links.map(({ label, url, icon }) => `<li>
-      <a href="${escape(url)}">${icon ? `<img src="${escape(icon)}" alt="" width="24" height="24" loading="lazy">` : ''}
+      <a href="${escape(url)}" ${newTab(t)}>${icon ? `<img src="${escape(icon)}" alt="" width="24" height="24" loading="lazy">` : ''}
         <span><span>${escape(label)}</span><small class="link-url">${escape(url)}</small></span>
         <span class="outgoing-icon" aria-hidden="true"></span>
       </a></li>`).join('')}</ul>` : `<p class="muted">${label(t, 'noLinks')}</p>`}
@@ -55,13 +56,13 @@ export function renderPublic(locale, profile, state = 'unpublished') {
       <summary aria-label="${t.share}" title="${t.share}"><span class="share-icon" aria-hidden="true"></span></summary>
       <div class="share-content">
         <img src="${qrImage}" alt="${t.qr}" width="232" height="232">
-        <a href="${profileURL}">${profileURL}</a>
+        <a href="${profileURL}" ${newTab(t)}>${profileURL}</a>
         <button id="copy-url" type="button" hidden>${label(t, 'copy')}</button>
         <p id="copy-status" class="muted" role="status"></p>
       </div>
     </details>` : ''}
     ${card}
-    ${profile ? `<footer class="profile-footer"><a href="${profileURL}">${new URL(profileURL).host}${new URL(profileURL).pathname}</a></footer>` : ''}
+    ${profile ? `<footer class="profile-footer"><a href="${profileURL}" ${newTab(t)}>${new URL(profileURL).host}${new URL(profileURL).pathname}</a></footer>` : ''}
   </main>`, profile ? 'share' : '', 'public-page');
 }
 
