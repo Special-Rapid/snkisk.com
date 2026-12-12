@@ -1,3 +1,4 @@
+import { timeline } from '../../public/profile-assets/timeline.mjs';
 import qrcode from 'qrcode-generator';
 import { copy } from '../../public/profile-assets/copy.mjs';
 import { limits, profileURL } from '../../public/profile-assets/model.mjs';
@@ -47,11 +48,13 @@ function publicCard(profile, t) {
   </article>`;
 }
 
-export function renderPublic(locale, profile, state = 'unpublished') {
+export function renderPublic(locale, profile, state = 'unpublished', posts = [], experiment = {}) {
   const t = copy[locale];
   const card = profile ? publicCard(profile, t) :
     `<article class="profile-card"><h1>${label(t, 'profile')}</h1><p>${label(t, state)}</p></article>`;
-  return document(locale, profile?.name ?? t.profile, `<main class="public-shell">
+  const feed = timeline(posts, t, experiment.variant);
+  return document(locale, profile?.name ?? t.profile, `<main class="public-shell${feed ? ' with-feed' : ''}" data-ticket="${escape(experiment.ticket ?? '')}">
+    <div class="profile-column">
     ${profile ? `<details class="share">
       <summary aria-label="${t.share}" title="${t.share}"><span class="share-icon" aria-hidden="true"></span></summary>
       <div class="share-content">
@@ -63,6 +66,7 @@ export function renderPublic(locale, profile, state = 'unpublished') {
     </details>` : ''}
     ${card}
     ${profile ? `<footer class="profile-footer"><a href="${profileURL}" ${newTab(t)}>${new URL(profileURL).host}${new URL(profileURL).pathname}</a></footer>` : ''}
+    </div>${feed}
   </main>`, profile ? 'share' : '', 'public-page');
 }
 
@@ -96,6 +100,14 @@ export function renderEditor(locale) {
             <button id="undo-remove" type="button" hidden>${label(t, 'undo')}</button>
           </section>
         </div>
+        <section class="editor-panel post-editor">
+          <div class="section-heading"><h2>${t.recent}</h2>
+            <div class="dialog-actions"><button type="button" id="add-notice">${t.addNotice}</button>
+            <button type="button" id="add-post">${t.addPost}</button></div></div>
+          <p class="muted">${t.automatic}</p>
+          <div id="post-fields"></div><p hidden id="post-limit">${t.limitPosts}</p>
+          <details id="metrics" hidden><summary>${t.report}</summary><p></p></details>
+        </section>
         <footer class="edit-actions">
           <p id="edit-status" role="status"></p>
           <button id="show-preview" class="primary" type="submit">${label(t, 'preview')}</button>

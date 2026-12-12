@@ -12,6 +12,7 @@ const publishedFiles = [
   'profile-assets/share-2.svg',
   'profile-assets/arrow-up-right.svg',
   'profile-assets/model.mjs',
+  'profile-assets/timeline.mjs',
   'profile-assets/copy.mjs',
   'profile-assets/share.mjs',
   'profile-assets/admin.mjs',

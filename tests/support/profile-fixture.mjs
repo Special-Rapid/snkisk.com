@@ -12,6 +12,7 @@ export async function profileFixture(mock) {
   const issuer = 'https://profile-' + crypto.randomUUID() + '.cloudflareaccess.com';
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(migration);
+  sqlite.exec(await readFile(new URL('../../migrations/profile/0002_timeline.sql', import.meta.url), 'utf8'));
   const env = {
     PROFILE_ACCESS_ISSUER: issuer,
     PROFILE_ACCESS_AUDIENCE: audience,
@@ -20,7 +21,8 @@ export async function profileFixture(mock) {
         const statement = sqlite.prepare(sql);
         return {
           first: async () => statement.get(),
-          bind: (...bindings) => ({ run: async () => ({ meta: statement.run(...bindings) }) }),
+          all: async () => ({ results: statement.all() }),
+          bind: (...bindings) => ({ all: async () => ({ results: statement.all(...bindings) }), run: async () => ({ meta: statement.run(...bindings) }) }),
         };
       },
     },
@@ -74,7 +76,7 @@ export async function profileBrowserFixture(mock) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
   return {
-    origin,
+    origin, env: fixture.env,
     async close() {
       await new Promise((resolve) => server.close(resolve));
       fixture.close();

@@ -7,8 +7,9 @@ export async function readSnapshot(db) {
 export async function publishSnapshot(db, revision, profile) {
   const document = JSON.stringify(profile);
   const result = await db.prepare(
-    'UPDATE personal_profile SET document = ?, revision = revision + 1 WHERE id = 1 AND revision = ?',
-  ).bind(document, revision).run();
+    `UPDATE personal_profile SET document = ?, revision = revision + 1 WHERE id = 1 AND revision = ?
+       AND (? = 1 OR coalesce(json_array_length(document, '$.posts'),0) = 0)`,
+  ).bind(document, revision, Number(Array.isArray(profile.posts))).run();
   if (result.meta.changes === 1) return revision + 1;
   const current = await readSnapshot(db);
   if (current.revision === revision + 1 && JSON.stringify(current.profile) === document) {

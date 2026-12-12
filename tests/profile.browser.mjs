@@ -187,3 +187,73 @@ test('preview and public rows show the same destinations at a compact scale', as
   });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 });
+
+test('publish an announcement and a linked post, filter the timeline and measure a digest once', async t => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+  await context.route('https://**/*', route => route.fulfill({ path: 'public/profile-assets/profile-background.webp', contentType: 'image/webp' }));
+  const page = await context.newPage();
+  await page.goto(fixture.origin + '/profile/admin');
+  const click = name => page.getByRole('button', { name, exact: true }).click();
+  await page.getByLabel('Display name', { exact: true }).fill('新快速');
+  await click('Add link');
+  await page.getByLabel('Link label').fill('GitHub');
+  await page.getByLabel('Destination URL').fill('https://github.com/Special-Rapid');
+  await click('Add announcement');
+  await page.getByLabel('Headline').fill('週末のお知らせ');
+  await page.getByLabel('Post date').fill('2026-12-12T12:00');
+  await click('Add post');
+  await page.getByLabel('Service name').fill('Instagram');
+  await page.getByLabel('Headline').last().fill('京都を散歩');
+  await page.getByLabel('Post URL').fill('https://example.org/walk');
+  await page.getByLabel('Cover URL').last().fill('https://example.org/picture');
+  await page.getByLabel('Post date').last().fill('2026-12-11T14:00');
+  await click('Preview publication');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('週末のお知らせ').waitFor();
+  assert.equal(await dialog.locator('a').count(), 0);
+  await click('Save and publish');
+  await page.getByText('Changes published', { exact: true }).waitFor();
+  await page.reload();
+  assert.equal(await page.getByLabel('Headline').first().inputValue(), '週末のお知らせ');
+  const db = fixture.env.PROFILE_DB;
+  const digest = { title: 'プロフィールのリンクを見やすく', summary: 'リンク先を表示しました。',
+    repos: [{ repo: 'Special-Rapid/snkisk.com', url: 'https://github.com/Special-Rapid/snkisk.com/pull/41', detail: 'URLを表示' }] };
+  await db.prepare("INSERT INTO profile_digests VALUES ('2026-12-12','test',0,?)").bind(JSON.stringify(digest)).run();
+  const view = page.waitForResponse(res => res.url().endsWith('/measure/view'));
+  await page.goto(fixture.origin + '/profile');
+  assert.equal((await view).status(), 200);
+  assert.deepEqual(await page.locator('.post h4').allTextContents(), [digest.title, '週末のお知らせ', '京都を散歩']);
+  await click('Announcement');
+  assert.equal(await page.locator('.post-day:visible').count(), 1);
+  await click('All');
+  const follow = page.waitForResponse(res => res.url().endsWith('/measure/click'));
+  const [tab] = await Promise.all([page.waitForEvent('popup'), page.locator('[data-digest] a').first().click()]);
+  await tab.close();
+  assert.equal((await follow).status(), 200);
+  assert.deepEqual({ ...await db.prepare('SELECT count(*) AS n,sum(clicked) AS c FROM profile_exposures').first() }, { n: 1, c: 1 });
+  for (const width of [1440, 390, 382, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ colorScheme: width === 320 ? 'dark' : 'light' });
+    const assertSingleRow = () => page.waitForFunction(() => {
+      const bar = document.querySelector('.filters');
+      const visible = [...bar.children].filter(el => !el.hidden);
+      const rects = visible.map(el => el.getBoundingClientRect());
+      return document.documentElement.scrollWidth <= innerWidth && bar.scrollWidth <= bar.clientWidth
+        && rects.every(rect => rect.height >= 44 && Math.abs(rect.y - rects[0].y) < 1);
+    });
+    await assertSingleRow();
+    if (await page.locator('.filters select').isVisible()) {
+      await page.locator('.filters select').selectOption('GitHub');
+    } else {
+      await click('GitHub');
+    }
+    await assertSingleRow();
+    assert.deepEqual(await page.locator('.post:visible h4').allTextContents(), [digest.title]);
+    await click('All');
+    if (process.env.PROFILE_EVIDENCE_DIR) await page.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/feed-' + width + '.png', fullPage: true });
+  }
+});

@@ -310,3 +310,105 @@ dialog .publication-surface {
   border-radius: 16px;
   background: var(--profile-backdrop) center / cover var(--profile-page);
 }
+
+/* Recent posts */
+.post-editor { margin-top: 16px; }
+#post-fields { display: grid; gap: 16px; min-width: 0; }
+#post-fields input, #post-fields textarea { max-width: 100%; min-width: 0; }
+#post-fields textarea {
+  width: 100%; min-height: 6em; resize: vertical; padding: 10px;
+  font: inherit; border: 1px solid var(--line); border-radius: 8px;
+  color: inherit; background: var(--field);
+}
+#post-fields button { justify-self: end; color: var(--danger); }
+.timeline {
+  --post-accent: #9782cc;
+  --activity-night: #132638;
+  --activity-grass: #68d897;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.public-page .timeline { margin: 36px 16px 0; }
+.timeline h2 { font-size: 1.6rem; }
+.filters { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--profile-line); margin-top: 10px; }
+.filters button {
+  border: 0; border-radius: 0; background: transparent; padding: 8px;
+  flex: none; min-width: 44px; white-space: nowrap; font-weight: 550;
+}
+.filters select {
+  flex: 1; min-width: 0; width: auto; color: var(--profile-ink);
+  appearance: none; min-height: 44px; padding: 6px 32px 6px 12px;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 18px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 12px center / 6px 6px no-repeat,
+    var(--profile-panel);
+  border-color: var(--profile-line);
+}
+.filters [aria-pressed="true"] { box-shadow: inset 0 -3px var(--post-accent); color: var(--profile-focus); }
+.post-day { padding: 16px 0 0 18px; margin-left: 6px; position: relative; }
+.post-day::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 1px;
+  background: var(--profile-line);
+}
+.post-day:first-of-type::before { top: 30px; }
+.post-day h3 { font-size: 1.1rem; position: relative; }
+.post-day h3::before {
+  content: ''; position: absolute; top: .5em; left: -22px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--post-accent); box-shadow: 0 0 0 4px var(--profile-page);
+}
+.post {
+  margin-top: 12px; border-radius: 16px; border: 1px solid var(--profile-line);
+  background: var(--profile-panel); box-shadow: 0 2px 6px var(--profile-shadow);
+}
+.post-body {
+  padding: 14px; display: grid; align-items: center; gap: 10px;
+  grid-template-columns: minmax(0,1fr) auto; color: inherit; text-decoration: none; border-radius: 16px;
+}
+.post-body + .post-body { border-top: 1px solid var(--profile-line); border-radius: 0; font-size: .92rem; }
+a.post-body:hover { color: var(--profile-focus); }
+.post-body .outgoing-icon {
+  width: 20px; height: 20px; color: var(--profile-glyph); mask-image: url('/profile-assets/arrow-up-right.svg');
+  grid-column: 2; grid-row: 1;
+}
+.post-body img, .activity-art {
+  display: block; width: 100%; aspect-ratio: 2.35; object-fit: cover;
+  border-radius: 10px; grid-column: 1 / -1;
+}
+.activity-art {
+  display: grid; place-items: center; color: var(--activity-grass); font-size: 1.45rem; font-weight: 700;
+  background: radial-gradient(ellipse, var(--activity-night) 20%, transparent),
+    linear-gradient(90deg, var(--activity-night) 2px, transparent 2px) 0 0/14px 14px,
+    linear-gradient(var(--activity-night) 2px, transparent 2px) 0 0/14px 14px,
+    linear-gradient(155deg, var(--activity-night) 20%, var(--activity-grass));
+}
+.post-copy { grid-column: 1 / -1; }
+a .post-copy { grid-column: 1; }
+.post-body:has(img,.activity-art) .outgoing-icon { grid-row: 2; }
+.byline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .88rem; color: var(--profile-muted); }
+.byline small { border: 1px solid var(--profile-line); border-radius: 6px; padding: 1px 6px; }
+.post h4 { font-size: 1.12rem; margin: 5px 0 0; }
+.post p { margin-top: 4px; font-size: .95rem; white-space: pre-line; }
+@container (min-width: 36rem) {
+  .post-body:has(img,.activity-art), .post-body + .post-body {
+    grid-template-columns: 37% minmax(0,1fr) auto; gap: 20px;
+  }
+  .post-body:has(img,.activity-art) { padding: 8px 16px 8px 8px; }
+  .post-body :is(img,.activity-art) { grid-column: 1; }
+  .post-body:has(img,.activity-art) .post-copy { grid-column: 2; }
+  .post-body:has(img,.activity-art) .outgoing-icon, .post-body + .post-body .outgoing-icon { grid-column: 3; grid-row: 1; }
+}
+@media (min-width: 62rem) {
+  .public-page .public-shell.with-feed {
+    width: min(100%, 100rem); padding: 4.5rem 3.2vw 3rem;
+    display: grid; grid-template-columns: 29% minmax(0,1fr); align-items: start;
+  }
+  .with-feed .profile-column { position: relative; padding: 32px 3vw 0 0; min-width: 0; }
+  .with-feed .profile-column:not(:has(.portrait)) { padding-top: 72px; }
+  .with-feed .profile-card, .with-feed .profile-footer { width: 100%; }
+  .with-feed .share { top: 0; right: 4vw; }
+  .with-feed .public-links a { padding: 9px 12px; gap: 8px; }
+  .public-page .timeline { margin: 0; padding-left: 3vw; border-left: 1px solid var(--profile-line); min-height: 80svh; }
+  .timeline h2 { font-size: 1.9rem; }
+}
