@@ -1,5 +1,6 @@
 export const copy = {
   ja: {
+    newTab: '新しいタブで開く',
     profile: 'プロフィール', admin: 'プロフィール編集',
     share: 'プロフィールを共有', qr: 'プロフィールのURLを開くQRコード', copy: 'URLをコピー',
     copied: 'URLをコピーしました', copyError: 'URLを選択してコピーしてください',
@@ -21,6 +22,7 @@ export const copy = {
     latest: '変更を破棄して最新を読み込む', limit: 'リンクは30件まで追加できます',
   },
   en: {
+    newTab: 'Opens in a new tab',
     profile: 'Profile', admin: 'Edit profile',
     share: 'Share profile', qr: 'QR code for the profile URL', copy: 'Copy URL',
     copied: 'URL copied', copyError: 'Select and copy the URL',

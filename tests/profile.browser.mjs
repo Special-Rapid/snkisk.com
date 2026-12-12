@@ -99,6 +99,18 @@ test('profile editor publishes through preview, recovers on failure, and support
   await share.focus();
   await publicPage.keyboard.press('Enter');
   assert.equal(await publicPage.getByRole('link', { name: profileURL }).getAttribute('href'), profileURL);
+  await visitor.route('https://**/*', route => route.fulfill({ contentType: 'text/html', body: 'Destination' }));
+  for (const selector of ['.share-content a', '.public-links a', '.profile-footer a']) {
+    const link = publicPage.locator(selector);
+    const destination = await link.getAttribute('href');
+    assert.equal(await link.getAttribute('title'), '新しいタブで開く');
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+    const [tab] = await Promise.all([publicPage.waitForEvent('popup'), link.press('Enter')]);
+    await tab.waitForURL(destination);
+    assert.equal(await tab.evaluate(() => window.opener === null), true);
+    assert.equal(publicPage.url(), fixture.origin + '/profile');
+    await tab.close();
+  }
   const qr = publicPage.getByRole('img', { name: 'プロフィールのURLを開くQRコード' });
   await qr.waitFor();
   assert.equal(await qr.evaluate((image) => image.complete && image.naturalWidth > 0), true);
