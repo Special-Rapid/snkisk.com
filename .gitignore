@@ -9,6 +9,8 @@ docs/
 !/public/sitemap.xml
 !/public/llms.txt
 !/public/404.html
+!/public/_routes.json
+!/public/profile-assets/
 !/public/media/
 .env
 .env.*

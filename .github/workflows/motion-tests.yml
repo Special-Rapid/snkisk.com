@@ -23,7 +23,9 @@ jobs:
         run: npm test
       - name: Install dependencies from lockfile
         run: npm ci --ignore-scripts
+      - name: Run profile publication tests
+        run: npm run test:profile
       - name: Install Chromium and system dependencies
         run: npm exec --offline -- playwright install --with-deps --no-shell chromium
-      - name: Run reduced-motion browser tests
+      - name: Run reduced-motion and profile browser tests
         run: npm run test:browser

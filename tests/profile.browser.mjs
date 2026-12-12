@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chromium, webkit } from 'playwright';
+import { profileURL } from '../public/profile-assets/model.mjs';
+import { profileBrowserFixture } from './support/profile-fixture.mjs';
+
+const engine = process.env.PROFILE_BROWSER === 'webkit' ? webkit : chromium;
+
+test('profile editor publishes through preview, recovers on failure, and supports keyboard and pointer reorder', async (t) => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: 'en-US', colorScheme: 'dark', viewport: { width: 360, height: 780 } });
+  const page = await context.newPage();
+  await page.route('https://images.snkisk.com/**', (route) => route.abort());
+
+  await page.goto(fixture.origin + '/profile/admin');
+  await page.getByLabel('Display name', { exact: true }).fill('Pat & Robin');
+  await page.getByLabel('Short bio (optional)').fill('Weekend walks and good books');
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await page.getByLabel('Link label').fill('Notes');
+  await page.getByLabel('Destination URL').fill('https://example.com/notes');
+  await page.getByRole('button', { name: 'Add link' }).click();
+  await page.getByLabel('Link label').last().fill('Photos');
+  await page.getByLabel('Destination URL').last().fill('https://example.com/photos');
+  const moveUp = page.getByRole('button', { name: 'Move up · 2. Photos' });
+  await moveUp.focus();
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await page.locator('legend').allTextContents(), ['1. Photos', '2. Notes']);
+
+  const drag = page.locator('[data-action="drag"]').first();
+  await drag.scrollIntoViewIfNeeded();
+  const handle = await drag.boundingBox();
+  const target = await page.locator('#link-editor > li').last().boundingBox();
+  const y = Math.min(target.y + 20, 700);
+  assert.ok(y > target.y && y < target.y + target.height);
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 50, y, { steps: 8 });
+  await page.mouse.up();
+  assert.deepEqual(await page.locator('legend').allTextContents(), ['1. Notes', '2. Photos']);
+
+  await page.getByRole('button', { name: 'Remove · 2. Photos' }).click();
+  await page.getByRole('button', { name: 'Undo removal' }).click();
+  await page.getByLabel('Show on profile').last().uncheck();
+  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Pat & Robin');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+
+  await page.getByRole('button', { name: 'Preview publication' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('Notes', { exact: true }).waitFor();
+  assert.equal(await dialog.getByText('Photos', { exact: true }).count(), 0);
+  assert.match(await (await fetch(fixture.origin + '/profile')).text(), /まだ公開されていません/);
+
+  let endpointHits = 0;
+  let resolveDelay;
+  const delay = new Promise((resolve) => { resolveDelay = resolve; });
+  const routeOnce = async (route) => {
+    endpointHits += 1;
+    await delay;
+    await route.fulfill({ status: 503 });
+  };
+  await page.route('**/profile/admin/api', routeOnce);
+  await dialog.getByRole('button', { name: 'Save and publish' }).click();
+  await dialog.getByText('Publishing…', { exact: true }).first().waitFor();
+  await dialog.locator('#confirm-publish').press('Enter');
+  resolveDelay();
+  await dialog.getByText('Could not confirm publication.', { exact: false }).waitFor();
+  assert.equal(endpointHits, 1);
+  assert.equal(await dialog.getByText('Pat & Robin', { exact: true }).count(), 1);
+  await page.unroute('**/profile/admin/api', routeOnce);
+  await dialog.getByRole('button', { name: 'Save and publish' }).click();
+  await page.getByText('Changes published', { exact: true }).waitFor();
+
+  await page.reload();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  await page.getByLabel('Display name', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Display name', { exact: true }).inputValue(), 'Pat & Robin');
+  await page.getByRole('button', { name: 'Preview publication' }).click();
+  assert.equal(await dialog.getByRole('button', { name: 'Save and publish' }).isDisabled(), true);
+  await dialog.getByText('https://example.com/notes', { exact: true }).waitFor();
+  await dialog.getByRole('button', { name: 'Back to editing' }).click();
+  await page.getByLabel('Destination URL').first().fill('https://example.com/new-notes');
+  await page.getByRole('button', { name: 'Preview publication' }).click();
+  await dialog.getByText('https://example.com/new-notes', { exact: true }).waitFor();
+  assert.equal(await dialog.getByRole('button', { name: 'Save and publish' }).isDisabled(), false);
+  await dialog.getByRole('button', { name: 'Back to editing' }).click();
+
+  const visitor = await browser.newContext({ locale: 'ja-JP', javaScriptEnabled: false });
+  const publicPage = await visitor.newPage();
+  await publicPage.route('https://images.snkisk.com/**', (route) => route.abort());
+  await publicPage.goto(fixture.origin + '/profile');
+  assert.equal(await publicPage.getByRole('heading', { name: 'Pat & Robin' }).count(), 1);
+  assert.equal(await publicPage.getByRole('link', { name: 'Notes' }).count(), 1);
+  assert.equal(await publicPage.getByText('Photos').count(), 0);
+  const share = publicPage.locator('.share summary');
+  assert.equal(await share.getAttribute('aria-label'), 'プロフィールを共有');
+  await share.focus();
+  await publicPage.keyboard.press('Enter');
+  assert.equal(await publicPage.getByRole('link', { name: profileURL }).getAttribute('href'), profileURL);
+  const qr = publicPage.getByRole('img', { name: 'プロフィールのURLを開くQRコード' });
+  await qr.waitFor();
+  assert.equal(await qr.evaluate((image) => image.complete && image.naturalWidth > 0), true);
+  if (process.env.PROFILE_EVIDENCE_DIR) {
+    await page.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/admin-mobile-dark.png', fullPage: true });
+    await publicPage.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/public-desktop-light.png' });
+    await qr.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/profile-qr.png' });
+  }
+});
+
+test('profile uses the browser language and follows the OS appearance without selectors', async (t) => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: 'fr-CA', viewport: { width: 320, height: 760 }, colorScheme: 'light' });
+  const page = await context.newPage();
+  for (const path of ['/profile', '/profile/admin']) {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(fixture.origin + path);
+    const root = page.locator('html');
+    assert.equal(await root.getAttribute('lang'), 'ja');
+    assert.equal(await root.getAttribute('dir'), 'ltr');
+    assert.equal(await page.getByRole('combobox').count(), 0);
+    assert.equal(await root.evaluate((node) => getComputedStyle(node).colorScheme), 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await root.evaluate((node) => getComputedStyle(node).colorScheme), 'dark');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
+  }
+});
