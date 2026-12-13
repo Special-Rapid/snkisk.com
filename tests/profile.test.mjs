@@ -122,6 +122,8 @@ test('daily worker paginates, verifies evidence, uses one low effort response an
     calls++;
     assert.equal(url, 'https://api.openai.com/v1/responses');
     const body = JSON.parse(options.body);
+    assert.match(body.instructions, /利用者の変化/);
+    assert.match(body.instructions, /公開・完了・効果を推測しない/);
     assert.equal(body.model, 'gpt-6-luna');
     assert.equal(body.reasoning.effort, 'low');
     assert.deepEqual(JSON.parse(body.input), [{ repo: 'Special-Rapid/example', titles: ['Update profile'] }]);
