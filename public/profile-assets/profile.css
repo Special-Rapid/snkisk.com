@@ -339,12 +339,15 @@ dialog .publication-surface {
 }
 .filters select {
   flex: 1; min-width: 0; width: auto; color: var(--profile-ink);
+  --select-fill: var(--profile-panel);
+  border-color: var(--profile-line);
+}
+.filters select, .feed-settings select {
   appearance: none; min-height: 44px; padding: 6px 32px 6px 12px;
   background:
     linear-gradient(45deg, transparent 50%, currentColor 50%) right 18px center / 6px 6px no-repeat,
     linear-gradient(-45deg, transparent 50%, currentColor 50%) right 12px center / 6px 6px no-repeat,
-    var(--profile-panel);
-  border-color: var(--profile-line);
+    var(--select-fill, var(--field));
 }
 .filters [aria-pressed="true"] { box-shadow: inset 0 -3px var(--post-accent); color: var(--profile-focus); }
 .post-day { padding: 16px 0 0 18px; margin-left: 6px; position: relative; }

@@ -46,10 +46,14 @@ export function normalizeProfile(value) {
     if (new Set(urls).size !== urls.length) return null;
     profile.posts = posts;
   }
-  for (const key of ['timelineEnabled', 'githubDigestEnabled']) {
+  for (const key of ['timelineEnabled', 'githubDigestEnabled', 'githubAiEnabled']) {
     if (value[key] === undefined) continue;
     if (typeof value[key] !== 'boolean') return null;
     profile[key] = value[key];
+  }
+  if (value.githubDigestMode !== undefined) {
+    if (!['ab', 'A', 'B'].includes(value.githubDigestMode)) return null;
+    profile.githubDigestMode = value.githubDigestMode;
   }
   return profile;
 }
