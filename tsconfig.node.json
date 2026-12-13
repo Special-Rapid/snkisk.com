@@ -1,6 +1,12 @@
 {
   "compilerOptions": {
     "composite": true,
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noPropertyAccessFromIndexSignature": true,
     "target": "ES2022",
     "lib": ["ES2022", "WebWorker"],
     "module": "ESNext",
