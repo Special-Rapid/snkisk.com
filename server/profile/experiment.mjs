@@ -6,7 +6,8 @@ async function signingKey(db) {
   return crypto.subtle.importKey('raw', bytes.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
-export async function assignment(db) {
+export async function assignment(db, mode = 'ab') {
+  if (mode === 'A' || mode === 'B') return { variant: mode };
   const variant = crypto.getRandomValues(new Uint8Array(1))[0] < 128 ? 'A' : 'B';
   const payload = [variant, Date.now(), crypto.randomUUID()].join('.');
   const signature = await crypto.subtle.sign('HMAC', await signingKey(db), bytes.encode(payload));

@@ -78,7 +78,8 @@ async function summarize(groups, key, request) {
 async function eligibleRevision(db) {
   const row = await db.prepare('SELECT revision, document FROM personal_profile WHERE id=1').first();
   const profile = JSON.parse(row.document);
-  if (!githubVisible(profile) || profile.timelineEnabled === false || profile.githubDigestEnabled === false) return null;
+  if (!githubVisible(profile) || profile.timelineEnabled === false || profile.githubDigestEnabled === false
+    || profile.githubAiEnabled === false) return null;
   return row.revision;
 }
 
