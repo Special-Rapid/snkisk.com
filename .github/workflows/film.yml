@@ -51,8 +51,10 @@ jobs:
             (cd "$dir" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
           done
           npx --no-install playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
           ffmpeg -version
           ffprobe -version
+          google-chrome --version
       - name: Compare the opening, check the home controls and measure both builds
         run: npm run qa:film -- "$RUNNER_TEMP/film-base/dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

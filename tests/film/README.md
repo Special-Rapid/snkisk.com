@@ -17,7 +17,7 @@ npm run qa:film -- "$dir/base/dist"
 git worktree remove "$dir/base"
 ```
 
-Keep the existing unit, profile and reduced motion tests. The [workflow](../../.github/workflows/film.yml) builds the PR base and head, the previous and new main commits, or a manually selected pair. Each CI report records both SHAs. A local run labels the builds as local unless you set `FILM_BASE_SHA` and `FILM_HEAD_SHA`.
+Keep the existing unit, profile and reduced motion tests. On the Ubuntu runner, Lighthouse opens the installed stable Chrome with its normal sandbox. The other browser tests use Playwright Chromium. The [workflow](../../.github/workflows/film.yml) builds the PR base and head, the previous and new main commits, or a manually selected pair. Each CI report records both SHAs. A local run labels the builds as local unless you set `FILM_BASE_SHA` and `FILM_HEAD_SHA`.
 
 Both servers bind to loopback and serve built HTML, CSS and JavaScript. The browser receives seven synthetic images with distinct marks and uses platform fonts. Unexpected media requests fail the check. This setup excludes CDN availability, real image content, font delivery and live traffic.
 

@@ -6,7 +6,11 @@ import { fixtures, type Site } from './fixture.mts';
 
 export const budgets = {lcpMs:2500, cls:0.1, tbtMs:200, scriptBytes:65536} as const;
 export async function sample({origin, scriptBytes, profileBytes}: Site) {
-  const browser = await launch({executablePath:chromium.executablePath(), headless:true, pipe:true,
+  // Ubuntu's Chrome sandbox profile applies to its packaged stable binary.
+  // Use that installation only for Lighthouse on GitHub's Linux runner.
+  const hosted = process.env['GITHUB_ACTIONS'] === 'true' && process.platform === 'linux';
+  const binary = hosted ? {channel:'chrome' as const} : {executablePath:chromium.executablePath()};
+  const browser = await launch({...binary, headless:true, pipe:true,
     args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-background-networking']});
   try {
     const page = await browser.newPage();
@@ -47,7 +51,7 @@ export async function sample({origin, scriptBytes, profileBytes}: Site) {
     const lcpMs = metric('largest-contentful-paint');
     assert.ok(lcpMs > 0);
     return {lcpMs, cls:metric('cumulative-layout-shift'), tbtMs:metric('total-blocking-time'),
-      scriptBytes, profileBytes, combinedBytes:scriptBytes+profileBytes, requests:[...requests].sort(), media:mock.seen.size, version:lhr.lighthouseVersion,
+      scriptBytes, profileBytes, combinedBytes:scriptBytes+profileBytes, requests:[...requests].sort(), media:mock.seen.size, version:lhr.lighthouseVersion, browser:await browser.version(),
       simulation:lhr.configSettings.throttlingMethod, warnings:lhr.runWarnings};
   } finally {
     await browser.close();
