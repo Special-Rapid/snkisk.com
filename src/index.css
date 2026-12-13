@@ -40,7 +40,7 @@ html[data-site-stage='home'] {
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
   min-height: 100svh;
   height: 100%;
   overflow: hidden;
