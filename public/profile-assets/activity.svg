@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 148" width="320" height="148">
+  <defs>
+    <linearGradient id="sky" x2=".9" y2="1">
+      <stop stop-color="#18293e"/><stop offset="1" stop-color="#09222f"/>
+    </linearGradient>
+    <linearGradient id="light" x2=".22" y2="1">
+      <stop stop-color="#bcf955"/><stop offset=".53" stop-color="#42d478"/><stop offset="1" stop-color="#00755f" stop-opacity=".15"/>
+    </linearGradient>
+    <pattern id="tiles" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" rx="1" fill="white"/>
+    </pattern>
+    <mask id="grid"><rect width="320" height="148" fill="url(#tiles)"/></mask>
+  </defs>
+  <rect width="320" height="148" fill="url(#sky)"/>
+  <path d="M0 127Q82 69 157 99T320 45V148H0" fill="#007c62" opacity=".32"/>
+  <path d="M0 136Q80 103 133 123T320 80V148H0" fill="#0a2236" opacity=".72"/>
+  <path d="M0 130h10v-10h20v-10h10v10h10v-10h10v-10h20v10h10v-10h10v10h20v-20h10v10h20v10h10v-10h30V90h10V80h10v10h10V70h10V60h10v10h10V50h10v20h10V50h10V40h10v10h10V30h10v20h10v98H0Z" fill="url(#light)" mask="url(#grid)"/>
+</svg>
