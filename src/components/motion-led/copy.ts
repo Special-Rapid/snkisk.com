@@ -51,3 +51,5 @@ export const FILM_COPY = {
   buildFirst: 'BUILD', buildSecond: '/ THE NEXT', buildThird: 'BLOCK',
   legitils: 'Legitils', minecraft: 'Minecraft Production', routeAddress: 'go.snkisk.com',
 } as const;
+
+export const wordmark = 'snkisk';

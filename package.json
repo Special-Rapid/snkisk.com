@@ -12,7 +12,8 @@
     "cf:whoami": "npx wrangler whoami",
     "deploy:pages": "npm run build && npx wrangler pages deploy dist --project-name pers-2026-profile-page",
     "test:browser": "npm run build && node --test tests/reduced-motion.browser.mjs tests/profile.browser.mjs",
-    "test:profile": "node --test tests/profile.test.mjs"
+    "test:profile": "node --test tests/profile.test.mjs",
+    "qa:film": "node tests/film/check.mts"
   },
   "dependencies": {
     "jose": "6.3.1",
@@ -23,10 +24,16 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/pngjs": "6.0.5",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "axe-core": "4.14.1",
+    "lighthouse": "13.8.0",
+    "pixelmatch": "7.2.0",
     "playwright": "1.64.0",
+    "pngjs": "7.0.0",
+    "puppeteer-core": "26.1.0",
     "shader-park-core": "^0.2.8",
     "typescript": "^5.5.4",
     "vite": "6.4.6"

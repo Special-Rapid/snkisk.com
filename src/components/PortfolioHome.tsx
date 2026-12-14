@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { copy, type Locale } from './motion-led/copy';
+import { copy, wordmark, type Locale } from './motion-led/copy';
 import styles from './PortfolioHome.module.css';
 
 const PROJECTS = {
@@ -43,7 +43,7 @@ export default function PortfolioHome({ locale }: { locale: Locale }) {
   return (
     <div className={styles.site}>
       <header className={styles.siteHeader}>
-        <a className={styles.wordmark} href="#top" aria-label={text.top}>snkisk</a>
+        <a className={styles.wordmark} href="#top" aria-label={wordmark + ' ' + text.top}>{wordmark}</a>
         <a className={styles.headerJump} href="#projects">PROJECT INDEX <span aria-hidden="true">↓</span></a>
       </header>
 
