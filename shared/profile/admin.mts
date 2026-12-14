@@ -1,25 +1,50 @@
 import { timeline } from './timeline.mjs';
 import { japanMinute, blankProfile, limits, normalizeProfile, safeURL } from './model.mjs';
-import { copy } from './copy.mjs';
+import { copy, resolveLocale } from './copy.mjs';
 
-const get = (id) => document.getElementById(id);
-const editor = get('editor');
+import type { Profile, ProfilePost, ProfileLink } from './model.mts';
+
+function must<T>(element: T | null | undefined): T {
+  if (!element) throw new Error('Missing editor control');
+  return element;
+}
+function get(id: string) { return must(document.getElementById(id)); }
+function field<T extends HTMLElement>(id: string, kind: { new(): T }): T {
+  const found = get(id);
+  if (!(found instanceof kind)) throw new Error('Invalid editor control');
+  return found;
+}
+function input(row: Element, name: string) {
+  return must(row.querySelector<HTMLInputElement>(`input[name="${name}"]`));
+}
+function formField(name: string) {
+  const element = editor.elements.namedItem(name);
+  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw new Error('Missing field');
+  return element;
+}
+function text(key: string | undefined) {
+  if (!key) return '';
+  const entry = Object.entries(strings).find(([name]) => name === key)?.[1];
+  if (typeof entry !== 'string') throw new Error('Missing translation');
+  return entry;
+}
+const editor = field('editor', HTMLFormElement);
 const list = get('link-editor');
-const add = get('add-link');
-const undo = get('undo-remove');
-const dialog = get('publication');
+const add = field('add-link', HTMLButtonElement);
+const undo = field('undo-remove', HTMLButtonElement);
+const dialog = field('publication', HTMLDialogElement);
 const preview = get('preview-card');
-const confirm = get('confirm-publish');
-const close = get('close-preview');
-const latest = get('load-latest');
-const retry = get('retry-load');
+const confirm = field('confirm-publish', HTMLButtonElement);
+const close = field('close-preview', HTMLButtonElement);
+const latest = field('load-latest', HTMLButtonElement);
+const retry = field('retry-load', HTMLButtonElement);
 
-const strings = copy[document.documentElement.lang];
+const strings = copy[resolveLocale(document.documentElement.lang)];
 let revision = 0;
-let published = null;
-let captured = null;
-let removed = null;
-let drag = null;
+let published: Profile | null = null;
+let captured: Profile | null = null;
+let removed: { row: HTMLLIElement; index: number } | null = null;
+let drag: { id: number; row: HTMLLIElement; x: number; y: number; target: Element | null } | null = null;
 let dragFrame = 0;
 let loading = false;
 let saving = false;
@@ -31,16 +56,16 @@ let publicationMessage = '';
 let linkMessage = '';
 
 function refreshMessages() {
-  get('load-status').textContent = strings[loadMessage] ?? '';
-  get('edit-status').textContent = strings[editMessage] ?? '';
-  get('publication-status').textContent = strings[publicationMessage] ?? '';
-  get('link-feedback').textContent = strings[linkMessage] ?? '';
-  confirm.querySelector('span').textContent = strings[saving ? 'publishing' : 'publish'];
-  latest.querySelector('span').textContent = strings[loading ? 'loading' : 'latest'];
+  get('load-status').textContent = text(loadMessage) ?? '';
+  get('edit-status').textContent = text(editMessage) ?? '';
+  get('publication-status').textContent = text(publicationMessage) ?? '';
+  get('link-feedback').textContent = text(linkMessage) ?? '';
+  must(confirm.querySelector('span')).textContent = strings[saving ? 'publishing' : 'publish'];
+  must(latest.querySelector('span')).textContent = strings[loading ? 'loading' : 'latest'];
 }
 
-function rowName(row, index) {
-  return `${index + 1}. ${row.querySelector('[name="label"]').value.trim() || strings.untitled}`;
+function rowName(row: Element, index: number) {
+  return `${index + 1}. ${input(row, 'label').value.trim() || strings.untitled}`;
 }
 
 function refreshRows() {
@@ -51,20 +76,20 @@ function refreshRows() {
   undo.hidden = !removed || add.disabled;
   rows.forEach((row, index) => {
     const name = rowName(row, index);
-    row.querySelector('legend').textContent = name;
-    for (const field of row.querySelectorAll('[data-field-label]')) {
-      field.textContent = strings[field.dataset.fieldLabel];
+    must(row.querySelector('legend')).textContent = name;
+    for (const field of row.querySelectorAll<HTMLElement>('[data-field-label]')) {
+      field.textContent = text(field.dataset['fieldLabel']);
     }
     for (const button of row.querySelectorAll('button')) {
-      button.setAttribute('aria-label', `${strings[button.dataset.action]} · ${name}`);
-      button.title = strings[button.dataset.action];
+      button.setAttribute('aria-label', `${text(button.dataset['action'])} · ${name}`);
+      button.title = text(button.dataset['action']);
     }
-    row.querySelector('[data-action="up"]').disabled = index === 0;
-    row.querySelector('[data-action="down"]').disabled = index === rows.length - 1;
+    must(row.querySelector<HTMLButtonElement>('[data-action="up"]')).disabled = index === 0;
+    must(row.querySelector<HTMLButtonElement>('[data-action="down"]')).disabled = index === rows.length - 1;
   });
 }
 
-function makeRow(link = { label: '', url: '', icon: '', visible: true }) {
+function makeRow(link: ProfileLink = { label: '', url: '', icon: '', visible: true }) {
   const row = document.createElement('li');
   row.innerHTML = `<fieldset class="link-row">
     <legend></legend>
@@ -83,47 +108,47 @@ function makeRow(link = { label: '', url: '', icon: '', visible: true }) {
       </div>
     </div>
   </fieldset>`;
-  for (const name of ['label', 'url', 'icon']) row.querySelector(`[name="${name}"]`).value = link[name];
-  row.querySelector('[name="visible"]').checked = link.visible;
+  for (const name of ['label', 'url', 'icon'] as const) input(row, name).value = link[name];
+  input(row, 'visible').checked = link.visible;
   return row;
 }
 
 const posts = get('post-fields');
-const switches = ['timelineEnabled', 'githubDigestEnabled', 'githubAiEnabled'];
+const switches = ['timelineEnabled', 'githubDigestEnabled', 'githubAiEnabled'] as const;
 
 function syncPosts() {
   const full = posts.children.length >= limits.posts;
-  get('add-notice').disabled = get('add-post').disabled = full;
+  field('add-notice', HTMLButtonElement).disabled = field('add-post', HTMLButtonElement).disabled = full;
   get('post-limit').hidden = !full;
-  [...posts.children].forEach((row, i) => {
-    const kind = row.dataset.kind === 'notice' ? strings.notice : strings.post;
-    row.querySelector('legend').textContent = kind + ' ' + (i + 1);
+  Array.from(posts.querySelectorAll<HTMLFieldSetElement>(':scope > fieldset')).forEach((row, i) => {
+    const kind = row.dataset['kind'] === 'notice' ? strings.notice : strings.post;
+    must(row.querySelector('legend')).textContent = kind + ' ' + (i + 1);
   });
 }
 
-function postFields(post) {
+function postFields(post: Partial<ProfilePost>) {
   const notice = post.source === 'notice';
   const row = document.createElement('fieldset');
   row.className = 'link-row link-fields';
-  row.dataset.kind = notice ? 'notice' : 'link';
+  row.dataset['kind'] = notice ? 'notice' : 'link';
   row.append(document.createElement('legend'));
-  function field(name, label, type, max, required = true) {
+  function postField(name: keyof ProfilePost, label: string, type: string, max?: number, required = true) {
     const wrapper = document.createElement('label');
     const input = document.createElement(type === 'textarea' ? 'textarea' : 'input');
-    if (type !== 'textarea') input.type = type;
-    input.dataset.postField = name;
+    if (input instanceof HTMLInputElement) input.type = type;
+    input.dataset['postField'] = name;
     input.value = post[name] ?? '';
     input.required = required;
     if (max) input.maxLength = max;
-    wrapper.append(strings[label], input);
+    wrapper.append(text(label), input);
     row.append(wrapper);
   }
-  if (!notice) field('source', 'source', 'text', 32);
-  field('title', 'title', 'text', 120);
-  field('date', 'date', 'datetime-local');
-  field('url', notice ? 'optionalUrl' : 'destination', 'url', limits.url, !notice);
-  field('summary', 'summary', 'textarea', 300, false);
-  field('image', 'cover', 'url', limits.url, false);
+  if (!notice) postField('source', 'source', 'text', 32);
+  postField('title', 'title', 'text', 120);
+  postField('date', 'date', 'datetime-local');
+  postField('url', notice ? 'optionalUrl' : 'destination', 'url', limits.url, !notice);
+  postField('summary', 'summary', 'textarea', 300, false);
+  postField('image', 'cover', 'url', limits.url, false);
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.textContent = strings.remove;
@@ -132,7 +157,7 @@ function postFields(post) {
     row.remove();
     syncPosts();
     updateStatus();
-    (focus?.querySelector('input') ?? get('add-notice')).focus();
+    (focus?.querySelector('input') ?? field('add-notice', HTMLButtonElement)).focus();
   });
   row.append(remove);
   return row;
@@ -145,16 +170,16 @@ for (const kind of ['post','notice']) {
     posts.append(row);
     syncPosts();
     updateStatus();
-    row.querySelector('input').focus();
+    must(row.querySelector('input')).focus();
   });
 }
 
-function setFields(profile) {
-  for (const key of switches) get(key).checked = profile[key] !== false;
-  get('githubDigestMode').value = profile.githubDigestMode ?? 'ab';
+function setFields(profile: Profile) {
+  for (const key of switches) field(key, HTMLInputElement).checked = profile[key] !== false;
+  field('githubDigestMode', HTMLSelectElement).value = profile.githubDigestMode ?? 'ab';
   posts.replaceChildren(...(profile.posts ?? []).map(postFields));
   syncPosts();
-  for (const name of ['name', 'bio', 'image']) editor.elements[name].value = profile[name];
+  for (const name of ['name', 'bio', 'image'] as const) formField(name).value = profile[name];
   list.replaceChildren(...profile.links.map(makeRow));
   removed = null;
   linkMessage = '';
@@ -162,23 +187,29 @@ function setFields(profile) {
 }
 
 function collectFields() {
-  const fields = Object.fromEntries(['name', 'bio', 'image'].map((name) => [name, editor.elements[name].value]));
-  const links = [...list.children].map((row) => {
-    const fields = Object.fromEntries(['label', 'url', 'icon'].map((name) => [name, row.querySelector(`[name="${name}"]`).value]));
-    return { ...fields, visible: row.querySelector('[name="visible"]').checked };
-  });
-  const result = { ...fields, links };
+  const result: Profile = {
+    name: formField('name').value, bio: formField('bio').value, image: formField('image').value,
+    links: [...list.children].map(row => ({
+      label: input(row, 'label').value, url: input(row, 'url').value, icon: input(row, 'icon').value,
+      visible: input(row, 'visible').checked,
+    })),
+  };
   if (posts.children.length || published?.posts) {
-    result.posts = [...posts.children].map(row => ({
-      source: 'notice',
-      ...Object.fromEntries([...row.querySelectorAll('[data-post-field]')].map(input => [input.dataset.postField, input.value])),
-    }));
+    result.posts = [...posts.children].map(row => {
+      const value = (key: keyof ProfilePost) => must(row.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[data-post-field="${key}"]`)).value;
+      return {
+        source: row.getAttribute('data-kind') === 'notice' ? 'notice' : value('source'),
+        title: value('title'), url: value('url'), image: value('image'), summary: value('summary'), date: value('date'),
+      };
+    });
   }
   // Opening a legacy profile with implicit defaults must not make it dirty.
   for (const key of switches) {
-    if (!get(key).checked || published?.[key] !== undefined) result[key] = get(key).checked;
+    if (!field(key, HTMLInputElement).checked || published?.[key] !== undefined) result[key] = field(key, HTMLInputElement).checked;
   }
-  const mode = get('githubDigestMode').value;
+  const mode = field('githubDigestMode', HTMLSelectElement).value;
+  if (mode !== 'ab' && mode !== 'A' && mode !== 'B') throw new Error('Invalid mode');
   if (mode !== 'ab' || published?.githubDigestMode !== undefined) result.githubDigestMode = mode;
   return result;
 }
@@ -198,11 +229,11 @@ function validateFields() {
       input.setCustomValidity(strings.https);
     }
   }
-  for (const input of posts.querySelectorAll('[data-post-field="source"]')) {
+  for (const input of posts.querySelectorAll<HTMLInputElement>('[data-post-field="source"]')) {
     if (input.value.trim() === 'notice') input.setCustomValidity(strings.invalid);
   }
-  const destinations = new Set();
-  for (const field of posts.querySelectorAll('[data-post-field="url"]')) {
+  const destinations = new Set<string | null>();
+  for (const field of posts.querySelectorAll<HTMLInputElement>('[data-post-field="url"]')) {
     const url = safeURL(field.value.trim());
     if (url && destinations.has(url)) field.setCustomValidity(strings.duplicate);
     destinations.add(url);
@@ -210,7 +241,7 @@ function validateFields() {
   return editor.reportValidity();
 }
 
-function renderPreview() {
+function renderPreview(captured: Profile) {
   const card = document.createElement('article');
   card.className = 'profile-card publication-surface';
   const identity = document.createElement('div');
@@ -276,13 +307,48 @@ function renderPreview() {
   preview.replaceChildren(card);
 }
 
-function handleMove(row, target, after) {
+function handleMove(row: Element, target: Element, after: boolean) {
   if (row === target) return;
   if (after) target.after(row);
   else target.before(row);
   refreshRows();
   linkMessage = 'moved';
   updateStatus();
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+function natural(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+function readResponse(value: unknown) {
+  if (!object(value) || !natural(value['revision'])) throw new Error('Invalid revision');
+  const raw = value['profile'];
+  const profile = normalizeProfile(raw);
+  if (raw === null ? value['revision'] !== 0 : !profile) throw new Error('Invalid profile');
+  if (profile && JSON.stringify(profile) !== JSON.stringify(raw)) {
+    // Do not silently rewrite saved link destinations during an unrelated edit.
+    if (!object(raw) || !Array.isArray(raw['links'])) throw new Error('Invalid links');
+    const links: unknown[] = raw['links'];
+    for (const [index, link] of profile.links.entries()) {
+      const original = links[index];
+      if (!object(original) || original['url'] !== link.url) throw new Error('Unexpected link destination');
+    }
+  }
+  const report = value['report'];
+  if (report == null) return { revision: value['revision'], profile, report: null };
+  if (!Array.isArray(report) || report.length > 2) throw new Error('Invalid report');
+  const variants = new Set<string>();
+  const metrics = report.map((row: unknown) => {
+    if (!object(row)) throw new Error('Invalid row');
+    const { variant, views, clicks } = row;
+    if ((variant !== 'A' && variant !== 'B') || variants.has(variant) ||
+      !natural(views) || !natural(clicks) || clicks > views) throw new Error('Invalid metrics');
+    variants.add(variant);
+    return { variant, views, clicks };
+  });
+  return { revision: value['revision'], profile, report: metrics };
 }
 
 async function loadProfile(recoverConflict = false) {
@@ -301,15 +367,21 @@ async function loadProfile(recoverConflict = false) {
       return;
     }
     if (!response.ok) throw new Error('Unable to load profile');
-    const current = await response.json();
+    const current = readResponse(await response.json());
+    if (recoverConflict && (current.revision < revision ||
+      (current.revision === revision && JSON.stringify(current.profile) !== JSON.stringify(published)))) {
+      throw new Error('Stale recovery snapshot');
+    }
     revision = current.revision;
     published = current.profile;
     setFields(published ?? blankProfile);
-    if (current.report) {
-      const metrics = get('metrics');
+    const metrics = get('metrics');
+    metrics.hidden = true;
+    const report = current.report;
+    if (report) {
       metrics.hidden = false;
-      metrics.querySelector('p').textContent = strings.metrics + ' · ' + ['A', 'B'].map(variant => {
-        const { clicks, views } = current.report.find(row => row.variant === variant) ?? { clicks: 0, views: 0 };
+      must(metrics.querySelector('p')).textContent = strings.metrics + ' · ' + ['A', 'B'].map(variant => {
+        const { clicks, views } = report.find(row => row.variant === variant) ?? { clicks: 0, views: 0 };
         return variant + ' ' + views + ' / ' + clicks + ' (' + (views ? (100 * clicks / views).toFixed(1) + '%' : '—') + ')';
       }).join(' · ');
     }
@@ -318,7 +390,7 @@ async function loadProfile(recoverConflict = false) {
     if (recoverConflict) dialog.close();
     conflicted = false;
     updateStatus();
-    if (recoverConflict) editor.elements.name.focus();
+    if (recoverConflict) formField('name').focus();
   } catch {
     loadMessage = 'loadError';
     if (recoverConflict) publicationMessage = 'loadError';
@@ -332,7 +404,7 @@ async function loadProfile(recoverConflict = false) {
 }
 
 async function publish() {
-  if (saving || conflicted || unchangedPreview) return;
+  if (!captured || saving || conflicted || unchangedPreview) return;
   saving = true;
   confirm.setAttribute('aria-disabled', 'true');
   close.setAttribute('aria-disabled', 'true');
@@ -359,7 +431,9 @@ async function publish() {
       return;
     }
     if (!response.ok) throw new Error('Unable to publish');
-    const current = await response.json();
+    const current = readResponse(await response.json());
+    if (!current.profile || current.revision !== revision + 1 ||
+      JSON.stringify(current.profile) !== JSON.stringify(captured)) throw new Error('Publication not confirmed');
     revision = current.revision;
     published = current.profile;
     setFields(published);
@@ -377,7 +451,8 @@ async function publish() {
 }
 
 editor.addEventListener('input', (event) => {
-  event.target.setCustomValidity?.('');
+  if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement)) return;
+  event.target.setCustomValidity('');
   if (event.target.name === 'label') refreshRows();
   updateStatus();
 });
@@ -392,7 +467,7 @@ editor.addEventListener('submit', (event) => {
     return;
   }
   unchangedPreview = Boolean(published && JSON.stringify(captured) === JSON.stringify(published));
-  renderPreview();
+  renderPreview(captured);
   latest.hidden = !conflicted;
   confirm.setAttribute('aria-disabled', String(conflicted || unchangedPreview));
   publicationMessage = conflicted ? 'conflict' : unchangedPreview ? 'unchanged' : '';
@@ -405,21 +480,22 @@ add.addEventListener('click', () => {
   const row = makeRow();
   list.append(row);
   refreshRows();
-  row.querySelector('[name="label"]').focus();
+  input(row, 'label').focus();
   updateStatus();
 });
 
 list.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-action]');
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest<HTMLButtonElement>('button[data-action]');
   if (!button) return;
-  const row = button.closest('li');
+  const row = must(button.closest('li'));
   const { action } = button.dataset;
   if (action === 'remove') {
     const focusRow = row.nextElementSibling ?? row.previousElementSibling;
     removed = { row, index: [...list.children].indexOf(row) };
     row.remove();
     refreshRows();
-    (focusRow?.querySelector('[name="label"]') ?? add).focus();
+    (focusRow?.querySelector<HTMLInputElement>('[name="label"]') ?? add).focus();
     linkMessage = 'removed';
     updateStatus();
   } else if (action === 'up' || action === 'down') {
@@ -427,7 +503,7 @@ list.addEventListener('click', (event) => {
     const target = down ? row.nextElementSibling : row.previousElementSibling;
     if (!target) return;
     handleMove(row, target, down);
-    (button.disabled ? row.querySelector(`[data-action="${down ? 'up' : 'down'}"]`) : button).focus();
+    (button.disabled ? must(row.querySelector<HTMLButtonElement>(`[data-action="${down ? 'up' : 'down'}"]`)) : button).focus();
   }
 });
 
@@ -438,11 +514,12 @@ undo.addEventListener('click', () => {
   removed = null;
   linkMessage = '';
   refreshRows();
-  row.querySelector('[name="label"]').focus();
+  input(row, 'label').focus();
   updateStatus();
 });
 
 function targetDuringDrag() {
+  if (!drag) return;
   const target = document.elementFromPoint(drag.x, drag.y)?.closest('#link-editor > li');
   if (drag.target === target) return;
   drag.target?.classList.remove('drop-target');
@@ -461,11 +538,12 @@ function scrollDuringDrag() {
 }
 
 list.addEventListener('pointerdown', (event) => {
+  if (!(event.target instanceof Element)) return;
   const handle = event.target.closest('[data-action="drag"]');
   if (!handle || drag || event.button !== 0) return;
   event.preventDefault();
   handle.setPointerCapture(event.pointerId);
-  drag = { id: event.pointerId, row: handle.closest('li'), x: event.clientX, y: event.clientY, target: null };
+  drag = { id: event.pointerId, row: must(handle.closest('li')), x: event.clientX, y: event.clientY, target: null };
   drag.row.classList.add('dragging');
   dragFrame = requestAnimationFrame(scrollDuringDrag);
 });
@@ -475,7 +553,7 @@ list.addEventListener('pointermove', (event) => {
   drag.y = event.clientY;
   targetDuringDrag();
 });
-function endDrag(event) {
+function endDrag(event: PointerEvent) {
   if (drag?.id !== event.pointerId) return;
   cancelAnimationFrame(dragFrame);
   const { row, target } = drag;
@@ -486,7 +564,7 @@ function endDrag(event) {
   const after = Boolean(row.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
   handleMove(row, target, after);
 }
-for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) list.addEventListener(event, endDrag);
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) list.addEventListener(event, endDrag);
 
 confirm.addEventListener('click', publish);
 close.addEventListener('click', () => { if (!saving && !loading) dialog.close(); });

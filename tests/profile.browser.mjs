@@ -412,3 +412,80 @@ test('copy by keyboard reports success and denial without duplicating pending wr
     await page.close();
   }
 });
+
+test('invalid responses keep the editor closed or preserve the pending preview', async t => {
+  const fixture = await profileBrowserFixture(t.mock);
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(async () => {
+    await browser.close();
+    await fixture.close();
+  });
+  const page = await browser.newPage({ locale: 'en-US' });
+  page.setDefaultTimeout(6000);
+  await page.route('https://**/*', route => route.abort());
+  const pattern = '**/profile/admin/api*';
+  await page.route(pattern, route => route.fulfill({ json: { revision: 2, profile: null } }));
+  await page.goto(fixture.origin + '/profile/admin');
+  await page.locator('#retry-load').waitFor();
+  assert.equal(await page.locator('#editor').isVisible(), false);
+  await page.unroute(pattern);
+  await page.locator('#retry-load').click();
+  const name = page.getByLabel('Display name', { exact: true });
+  await name.fill('Pending example');
+  await page.getByRole('button', { name: 'Preview publication' }).click();
+  const confirm = page.locator('#confirm-publish');
+  for (const mismatch of ['revision', 'document']) {
+    await page.route(pattern, route => {
+      const { profile, revision } = route.request().postDataJSON();
+      assert.equal(revision, 0);
+      assert.equal(profile.name, 'Pending example');
+      if (mismatch === 'document') profile.name = 'Wrong example';
+      return route.fulfill({ json: { revision: mismatch === 'revision' ? 2 : 1, profile } });
+    });
+    await confirm.click();
+    await page.locator('#publication-status').filter({ hasText: 'Could not confirm publication.' }).waitFor();
+    assert.equal(await name.inputValue(), 'Pending example');
+    assert.equal(await page.getByRole('dialog').isVisible(), true);
+    await page.unroute(pattern);
+  }
+  await confirm.click();
+  await page.getByText('Changes published', { exact: true }).waitFor();
+});
+
+test('changing only the digest mode marks edits and stale recovery cannot clear the draft', async t => {
+  const fixture = await profileBrowserFixture(t.mock);
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(async () => {
+    await browser.close();
+    await fixture.close();
+  });
+  const page = await browser.newPage({ locale: 'en-US' });
+  page.setDefaultTimeout(6000);
+  await page.route('https://**/*', route => route.abort());
+  const original = normalizeProfile({ name: 'Original', image: '', bio: '', links: [] });
+  let snapshot = { revision: 5, profile: original };
+  await page.route('**/profile/admin/api*', route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 409 }) : route.fulfill({ json: snapshot }));
+  await page.goto(fixture.origin + '/profile/admin');
+  await page.locator('#githubDigestMode').selectOption('A');
+  assert.equal(await page.locator('#edit-status').textContent(), 'Unpublished changes');
+  const name = page.getByLabel('Display name', { exact: true });
+  await name.fill('Draft');
+  await page.locator('#show-preview').click();
+  await page.locator('#confirm-publish').click();
+  const latest = page.locator('#load-latest');
+  await latest.waitFor();
+  for (const revision of [0, 4, 5]) {
+    snapshot = { revision, profile: revision ? { ...original, name: 'Stale' } : null };
+    const received = page.waitForResponse(r => r.url().endsWith('?report'));
+    await latest.click();
+    await received;
+    await page.locator('#publication-status').filter({ hasText: 'Could not load' }).waitFor();
+    assert.equal(await name.inputValue(), 'Draft');
+    assert.equal(await page.getByRole('dialog').isVisible(), true);
+  }
+  snapshot = { revision: 6, profile: { ...original, name: 'Newer' } };
+  await latest.click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(await name.inputValue(), 'Newer');
+});
