@@ -1,24 +1,26 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { chromium, webkit } from 'playwright';
+import { chromium, webkit, type Browser, type Locator } from 'playwright';
 import { preview } from 'vite';
 
-const useWebKit = process.env.TEST_BROWSER === 'webkit';
+const useWebKit = process.env['TEST_BROWSER'] === 'webkit';
 const engine = useWebKit ? webkit : chromium;
 const forwardTab = useWebKit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-let browser;
-let server;
-let origin;
+let browser: Browser;
+let server: Awaited<ReturnType<typeof preview>>;
+let origin: string;
 
 before(async () => {
   server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } });
-  origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+  const address = server.httpServer.address();
+  assert.ok(address && typeof address !== 'string');
+  origin = 'http://127.0.0.1:' + address.port;
   browser = await engine.launch(useWebKit ? {} : { channel: 'chromium' });
 }, { timeout: 20000 });
 
 after(async () => {
   await browser?.close();
-  if (server) await new Promise((resolve, reject) => {
+  if (server) await new Promise<void>((resolve, reject) => {
     server.httpServer.close(error => error ? reject(error) : resolve());
   });
 });
@@ -51,11 +53,11 @@ for (const width of [390, 1280]) {
           const skip = player.locator('button', { hasText: '↓' });
           const menu = player.locator('summary');
           const projects = page.locator('#projects');
-          const assertFocus = async (locator, label) => {
+          const assertFocus = async (locator: Locator, label: string) => {
             assert.equal(await locator.evaluate(node => document.activeElement === node), true, label);
           };
           const tab = () => page.keyboard.press(forwardTab);
-          const state = async (view, mode) => {
+          const state = async (view: string, mode: string) => {
             await page.locator(`main[data-view="${view}"]`).waitFor();
             await page.locator(`[data-playback="${mode}"]`).waitFor();
           };
@@ -67,8 +69,8 @@ for (const width of [390, 1280]) {
               const actualMode = await page.evaluate(() => ({
                 reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
                 hidden: document.hidden,
-                playback: document.querySelector('[data-playback]')?.dataset.playback,
-                view: document.querySelector('main')?.dataset.view,
+                playback: document.querySelector('[data-playback]')?.getAttribute('data-playback'),
+                view: document.querySelector('main')?.getAttribute('data-view'),
               }));
               throw new Error('Reduced-motion transition did not settle: ' + JSON.stringify(actualMode), { cause: error });
             }
