@@ -21,10 +21,12 @@
   "projects": {
     "tsconfig.app.json": [
       "strict",
+      "noUncheckedIndexedAccess",
       "exactOptionalPropertyTypes",
       "noImplicitReturns",
       "noFallthroughCasesInSwitch",
-      "noImplicitOverride"
+      "noImplicitOverride",
+      "noPropertyAccessFromIndexSignature"
     ],
     "tsconfig.declarations.json": [
       "strict",
@@ -38,6 +40,7 @@
     "tsconfig.node.json": [
       "strict",
       "noUncheckedIndexedAccess",
+      "exactOptionalPropertyTypes",
       "noImplicitReturns",
       "noFallthroughCasesInSwitch",
       "noImplicitOverride",

@@ -35,73 +35,73 @@ const PROJECT_MEDIA = {
 } as const;
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  return <a className={styles.projectLink} href={href} target="_blank" rel="noreferrer">{children}<span aria-hidden="true">↗</span></a>;
+  return <a className={styles['projectLink']} href={href} target="_blank" rel="noreferrer">{children}<span aria-hidden="true">↗</span></a>;
 }
 
 export default function PortfolioHome({ locale }: { locale: Locale }) {
   const text = copy[locale];
   return (
-    <div className={styles.site}>
-      <header className={styles.siteHeader}>
-        <a className={styles.wordmark} href="#top" aria-label={wordmark + ' ' + text.top}>{wordmark}</a>
-        <a className={styles.headerJump} href="#projects">PROJECT INDEX <span aria-hidden="true">↓</span></a>
+    <div className={styles['site']}>
+      <header className={styles['siteHeader']}>
+        <a className={styles['wordmark']} href="#top" aria-label={wordmark + ' ' + text.top}>{wordmark}</a>
+        <a className={styles['headerJump']} href="#projects">PROJECT INDEX <span aria-hidden="true">↓</span></a>
       </header>
 
-      <section className={styles.hero} id="top" aria-labelledby="portfolio-title">
-        <p className={styles.eyebrow}>SELECTED WORK / 2026</p>
+      <section className={styles['hero']} id="top" aria-labelledby="portfolio-title">
+        <p className={styles['eyebrow']}>SELECTED WORK / 2026</p>
         <h1 id="portfolio-title">BEYOND<br />THE FRAME.</h1>
-        <div className={styles.heroFoot}>
+        <div className={styles['heroFoot']}>
           <p>{text.tagline}</p>
-          <a className={styles.heroScroll} href="#projects">VIEW PROJECTS <span aria-hidden="true">↓</span></a>
+          <a className={styles['heroScroll']} href="#projects">VIEW PROJECTS <span aria-hidden="true">↓</span></a>
         </div>
-        <div className={styles.heroGlow} aria-hidden="true" />
+        <div className={styles['heroGlow']} aria-hidden="true" />
       </section>
 
-      <div className={styles.projectIndex} id="projects" tabIndex={-1} aria-label={text.index}><span>{text.index}</span><span>04 SELECTED WORKS</span></div>
+      <div className={styles['projectIndex']} id="projects" tabIndex={-1} aria-label={text.index}><span>{text.index}</span><span>04 SELECTED WORKS</span></div>
 
-      <section className={`${styles.projectSection} ${styles.goSection}`} aria-labelledby="go-title">
-        <div className={styles.sectionNumber}>{PROJECTS.go.id}</div>
-        <figure className={styles.projectMedia}>
+      <section className={`${styles['projectSection']} ${styles['goSection']}`} aria-labelledby="go-title">
+        <div className={styles['sectionNumber']}>{PROJECTS.go.id}</div>
+        <figure className={styles['projectMedia']}>
           <img src={PROJECT_MEDIA.go.src} alt={text.goAlt} />
           <figcaption>{PROJECT_MEDIA.go.label}</figcaption>
         </figure>
-        <div className={styles.sectionContent}>
-          <p className={styles.sectionKicker}>ROUTE / IDENTITY / HANDOFF</p><h2 id="go-title" tabIndex={-1}>{PROJECTS.go.name}</h2><p className={styles.projectCopy}>{text.goCopy}</p><ExternalLink href={PROJECTS.go.href}>{PROJECTS.go.url}</ExternalLink>
+        <div className={styles['sectionContent']}>
+          <p className={styles['sectionKicker']}>ROUTE / IDENTITY / HANDOFF</p><h2 id="go-title" tabIndex={-1}>{PROJECTS.go.name}</h2><p className={styles['projectCopy']}>{text.goCopy}</p><ExternalLink href={PROJECTS.go.href}>{PROJECTS.go.url}</ExternalLink>
         </div>
       </section>
 
-      <section className={`${styles.projectSection} ${styles.legitilsSection}`} aria-labelledby="legitils-title">
-        <div className={styles.sectionNumber}>{PROJECTS.legitils.id}</div>
-        <figure className={styles.projectMedia}>
+      <section className={`${styles['projectSection']} ${styles['legitilsSection']}`} aria-labelledby="legitils-title">
+        <div className={styles['sectionNumber']}>{PROJECTS.legitils.id}</div>
+        <figure className={styles['projectMedia']}>
           <img src={PROJECT_MEDIA.legitils.src} alt={text.legitilsAlt} />
           <figcaption>{PROJECT_MEDIA.legitils.label}</figcaption>
         </figure>
-        <div className={styles.sectionContent}>
-          <p className={styles.sectionKicker}>SIGNAL / OBSERVATION / PLAY</p><h2 id="legitils-title" tabIndex={-1}>{PROJECTS.legitils.name}</h2><p className={styles.projectCopy}>{text.legitilsCopy}</p><ExternalLink href={PROJECTS.legitils.href}>{PROJECTS.legitils.url}</ExternalLink>
+        <div className={styles['sectionContent']}>
+          <p className={styles['sectionKicker']}>SIGNAL / OBSERVATION / PLAY</p><h2 id="legitils-title" tabIndex={-1}>{PROJECTS.legitils.name}</h2><p className={styles['projectCopy']}>{text.legitilsCopy}</p><ExternalLink href={PROJECTS.legitils.href}>{PROJECTS.legitils.url}</ExternalLink>
         </div>
       </section>
 
-      <section className={`${styles.projectSection} ${styles.minecraftSection}`} aria-labelledby="minecraft-title">
-        <div className={styles.sectionNumber}>{PROJECTS.minecraft.id}</div>
-        <figure className={styles.projectMedia}>
+      <section className={`${styles['projectSection']} ${styles['minecraftSection']}`} aria-labelledby="minecraft-title">
+        <div className={styles['sectionNumber']}>{PROJECTS.minecraft.id}</div>
+        <figure className={styles['projectMedia']}>
           <img src={PROJECT_MEDIA.minecraft.src} alt={text.minecraftAlt} />
           <figcaption>{PROJECT_MEDIA.minecraft.label}</figcaption>
         </figure>
-        <div className={styles.sectionContent}>
-          <p className={styles.sectionKicker}>WORLD / SYSTEM / PRODUCTION</p><h2 id="minecraft-title" tabIndex={-1}>MINECRAFT<br />PRODUCTION</h2><p className={styles.projectCopy}>{text.minecraftCopy}</p><ExternalLink href={PROJECTS.minecraft.href}>{PROJECTS.minecraft.url}</ExternalLink>
+        <div className={styles['sectionContent']}>
+          <p className={styles['sectionKicker']}>WORLD / SYSTEM / PRODUCTION</p><h2 id="minecraft-title" tabIndex={-1}>MINECRAFT<br />PRODUCTION</h2><p className={styles['projectCopy']}>{text.minecraftCopy}</p><ExternalLink href={PROJECTS.minecraft.href}>{PROJECTS.minecraft.url}</ExternalLink>
         </div>
       </section>
 
-      <section className={`${styles.projectSection} ${styles.hensyokuSection}`} aria-labelledby="hensyoku-title">
-        <div className={styles.sectionNumber}>{PROJECTS.hensyoku.id}</div>
-        <div className={styles.hensyokuIntro}><p className={styles.sectionKicker}>FOOD / CONDITIONS / TOGETHER</p><h2 id="hensyoku-title" tabIndex={-1}>{text.hensyokuTitle}<br /><em>{text.hensyokuEm}</em></h2><p className={styles.projectCopy}>{text.hensyokuCopy}</p><ExternalLink href={PROJECTS.hensyoku.href}>{PROJECTS.hensyoku.url}</ExternalLink></div>
-        <div className={styles.screenGallery} aria-label={text.gallery}>
-          {HENSYOKU_DESKTOP_SCREENS.map((screen, index) => <figure className={styles.screenCard} key={screen.label}><img src={screen.src} alt={text.screenAlts[index]} /><figcaption>{screen.label}</figcaption></figure>)}
+      <section className={`${styles['projectSection']} ${styles['hensyokuSection']}`} aria-labelledby="hensyoku-title">
+        <div className={styles['sectionNumber']}>{PROJECTS.hensyoku.id}</div>
+        <div className={styles['hensyokuIntro']}><p className={styles['sectionKicker']}>FOOD / CONDITIONS / TOGETHER</p><h2 id="hensyoku-title" tabIndex={-1}>{text.hensyokuTitle}<br /><em>{text.hensyokuEm}</em></h2><p className={styles['projectCopy']}>{text.hensyokuCopy}</p><ExternalLink href={PROJECTS.hensyoku.href}>{PROJECTS.hensyoku.url}</ExternalLink></div>
+        <div className={styles['screenGallery']} aria-label={text.gallery}>
+          {HENSYOKU_DESKTOP_SCREENS.map((screen, index) => <figure className={styles['screenCard']} key={screen.label}><img src={screen.src} alt={text.screenAlts[index]} /><figcaption>{screen.label}</figcaption></figure>)}
         </div>
-        <p className={styles.hensyokuNotice}>{text.notice}</p>
+        <p className={styles['hensyokuNotice']}>{text.notice}</p>
       </section>
 
-      <footer className={styles.footer}><p>snkisk / selected work</p><a href="https://status.snkisk.com/" rel="noreferrer">{text.serviceStatus}</a><a href="#top">{text.back} <span aria-hidden="true">↑</span></a></footer>
+      <footer className={styles['footer']}><p>snkisk / selected work</p><a href="https://status.snkisk.com/" rel="noreferrer">{text.serviceStatus}</a><a href="#top">{text.back} <span aria-hidden="true">↑</span></a></footer>
     </div>
   );
 }
