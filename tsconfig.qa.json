@@ -23,6 +23,6 @@
     "noPropertyAccessFromIndexSignature": true
   },
   "include": [
-    "tests/film/**/*.mts", "tests/motion-timeline.test.mts", "tests/reduced-motion.browser.mts"
+    "tests/**/*.mts"
   ]
 }
