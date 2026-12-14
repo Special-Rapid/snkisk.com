@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium, webkit } from 'playwright';
-import { normalizeProfile, profileURL } from '../public/profile-assets/model.mjs';
+import { normalizeProfile, profileURL } from '../shared/profile/model.mts';
 import { profileBrowserFixture } from './support/profile-fixture.mjs';
 
 const engine = process.env.PROFILE_BROWSER === 'webkit' ? webkit : chromium;

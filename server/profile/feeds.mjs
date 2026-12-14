@@ -1,4 +1,4 @@
-import { japanMinute, normalizePost } from '../../public/profile-assets/model.mjs';
+import { japanMinute, normalizePost } from '../../shared/profile/model.mts';
 
 const note = 'https://note.com/sinkaisoku_';
 const maxBytes = 768 * 1024;

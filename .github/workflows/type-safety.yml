@@ -75,6 +75,9 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           git diff --exit-code --quiet HEAD -- '*.ts' '*.tsx' '*.mts' '*.cts' '*tsconfig*.json' .github/quality/
+          # Keep the remaining JavaScript inventory from growing during migration.
+          git diff --exit-code --name-only --no-renames --diff-filter=A "$BASE" "$HEAD_SHA" -- \
+            ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx'
           node --max-old-space-size=4096 .github/quality/guard.mjs . ci "$BASE" > "$RUNNER_TEMP/type-safety.json"
       - name: Summarize checks
         if: success() || failure()

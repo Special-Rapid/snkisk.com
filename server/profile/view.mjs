@@ -1,7 +1,7 @@
 import { timeline } from '../../public/profile-assets/timeline.mjs';
 import qrcode from 'qrcode-generator';
 import { copy } from '../../public/profile-assets/copy.mjs';
-import { limits, profileURL } from '../../public/profile-assets/model.mjs';
+import { limits, profileURL } from '../../shared/profile/model.mts';
 
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (value) => value.replace(/[&<>"']/g, (character) => entities[character]);

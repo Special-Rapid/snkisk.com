@@ -1,4 +1,4 @@
-import { japanMinute } from '../../public/profile-assets/model.mjs';
+import { japanMinute } from '../../shared/profile/model.mts';
 
 const owner = 'Special-Rapid';
 const ownerId = 159123579;
