@@ -26,18 +26,18 @@ function PortfolioSite() {
   const onReplay = useCallback(() => setShowHome(false), []);
   const text = copy[preferences.locale];
   useEffect(() => {
-    document.documentElement.dataset.siteStage = showHome ? 'home' : 'reel';
-    document.body.dataset.siteStage = showHome ? 'home' : 'reel';
-    return () => { delete document.documentElement.dataset.siteStage; delete document.body.dataset.siteStage; };
+    document.documentElement.dataset['siteStage'] = showHome ? 'home' : 'reel';
+    document.body.dataset['siteStage'] = showHome ? 'home' : 'reel';
+    return () => { delete document.documentElement.dataset['siteStage']; delete document.body.dataset['siteStage']; };
   }, [showHome]);
-  return <main className={styles.site} data-theme={preferences.resolvedTheme} data-view={showHome ? 'home' : 'film'} aria-label={text.overview}>
+  return <main className={styles['site']} data-theme={preferences.resolvedTheme} data-view={showHome ? 'home' : 'film'} aria-label={text.overview}>
     <PortfolioIntro text={text} locale={preferences.locale} reduced={reduced} pauseSignal={pauseSignal} onHome={onHome} onReplay={onReplay} homeVisible={showHome}>
-      <div className={styles.preferences} onFocusCapture={pause}>
+      <div className={styles['preferences']} onFocusCapture={pause}>
         <label>{text.theme}<select value={preferences.theme} onChange={event => { const value = event.target.value as Theme; preferences.setTheme(value); savePreference('snkisk-site-theme-v1', value); }}><option value="system">{text.system}</option><option value="light">{text.light}</option><option value="dark">{text.dark}</option></select></label>
         <label>{text.language}<select value={preferences.language} onChange={event => { const value = event.target.value as Language; preferences.setLanguage(value); savePreference('snkisk-site-language-v1', value); }}><option value="system">{text.system}</option><option value="ja">日本語</option><option value="en">English</option></select></label>
       </div>
     </PortfolioIntro>
-    <div className={styles.homeFrame} hidden={!showHome} onFocusCapture={pause}><PortfolioHome locale={preferences.locale}/></div>
+    <div className={styles['homeFrame']} hidden={!showHome} onFocusCapture={pause}><PortfolioHome locale={preferences.locale}/></div>
   </main>;
 }
 export default function App() {

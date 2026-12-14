@@ -36,7 +36,11 @@ async function compileProfile(root: string, source: string) {
 let projectRoot = '';
 
 export default defineConfig({
-  build: { copyPublicDir: false },
+  build: {
+    // Keep the previous JavaScript and CSS compatibility targets across the Vite upgrade.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    copyPublicDir: false,
+  },
   plugins: [react(), {
     name: 'profile-model',
     configureServer(server) {
