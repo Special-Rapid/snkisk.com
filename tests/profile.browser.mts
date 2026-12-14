@@ -1,10 +1,18 @@
+import { object } from '../server/profile/bindings.mts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chromium, webkit } from 'playwright';
+import { chromium, webkit, type Route } from 'playwright';
 import { normalizeProfile, profileURL } from '../shared/profile/model.mts';
-import { profileBrowserFixture } from './support/profile-fixture.mjs';
+import { profileBrowserFixture } from './support/profile-fixture.mts';
 
-const engine = process.env.PROFILE_BROWSER === 'webkit' ? webkit : chromium;
+declare global {
+  interface Window {
+    writes?: string[];
+    finish?: (ok: boolean) => void;
+  }
+}
+
+const engine = process.env['PROFILE_BROWSER'] === 'webkit' ? webkit : chromium;
 
 test('profile editor publishes through preview, recovers on failure, and supports keyboard and pointer reorder', async (t) => {
   const fixture = await profileBrowserFixture(t.mock);
@@ -33,6 +41,7 @@ test('profile editor publishes through preview, recovers on failure, and support
   await drag.scrollIntoViewIfNeeded();
   const handle = await drag.boundingBox();
   const target = await page.locator('#link-editor > li').last().boundingBox();
+  assert.ok(target && handle);
   const y = Math.min(target.y + 20, 700);
   assert.ok(y > target.y && y < target.y + target.height);
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
@@ -54,9 +63,9 @@ test('profile editor publishes through preview, recovers on failure, and support
   assert.match(await (await fetch(fixture.origin + '/profile')).text(), /まだ公開されていません/);
 
   let endpointHits = 0;
-  let resolveDelay;
-  const delay = new Promise((resolve) => { resolveDelay = resolve; });
-  const routeOnce = async (route) => {
+  let resolveDelay: (() => void) | undefined;
+  const delay = new Promise<void>((resolve) => { resolveDelay = resolve; });
+  const routeOnce = async (route: Route) => {
     endpointHits += 1;
     await delay;
     await route.fulfill({ status: 503 });
@@ -65,6 +74,7 @@ test('profile editor publishes through preview, recovers on failure, and support
   await dialog.getByRole('button', { name: 'Save and publish' }).click();
   await dialog.getByText('Publishing…', { exact: true }).first().waitFor();
   await dialog.locator('#confirm-publish').press('Enter');
+  assert.ok(resolveDelay);
   resolveDelay();
   await dialog.getByText('Could not confirm publication.', { exact: false }).waitFor();
   assert.equal(endpointHits, 1);
@@ -106,6 +116,7 @@ test('profile editor publishes through preview, recovers on failure, and support
     assert.equal(await link.getAttribute('title'), '新しいタブで開く');
     assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
     const [tab] = await Promise.all([publicPage.waitForEvent('popup'), link.press('Enter')]);
+    assert.ok(destination);
     await tab.waitForURL(destination);
     assert.equal(await tab.evaluate(() => window.opener === null), true);
     assert.equal(publicPage.url(), fixture.origin + '/profile');
@@ -113,11 +124,11 @@ test('profile editor publishes through preview, recovers on failure, and support
   }
   const qr = publicPage.getByRole('img', { name: 'プロフィールのURLを開くQRコード' });
   await qr.waitFor();
-  assert.equal(await qr.evaluate((image) => image.complete && image.naturalWidth > 0), true);
-  if (process.env.PROFILE_EVIDENCE_DIR) {
-    await page.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/admin-mobile-dark.png', fullPage: true });
-    await publicPage.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/public-desktop-light.png' });
-    await qr.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/profile-qr.png' });
+  assert.equal(await qr.evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0), true);
+  if (process.env['PROFILE_EVIDENCE_DIR']) {
+    await page.screenshot({ path: process.env['PROFILE_EVIDENCE_DIR'] + '/admin-mobile-dark.png', fullPage: true });
+    await publicPage.screenshot({ path: process.env['PROFILE_EVIDENCE_DIR'] + '/public-desktop-light.png' });
+    await qr.screenshot({ path: process.env['PROFILE_EVIDENCE_DIR'] + '/profile-qr.png' });
   }
 });
 
@@ -160,23 +171,26 @@ test('preview and public rows show the same destinations at a compact scale', as
   for (const [i, title] of titles.entries()) {
     await page.getByRole('button', { name: 'Add link' }).click();
     await page.getByLabel('Link label').last().fill(title);
-    await page.getByLabel('Destination URL').last().fill(urls[i]);
+    const url = urls[i];
+    assert.ok(url);
+    await page.getByLabel('Destination URL').last().fill(url);
   }
   await page.getByRole('button', { name: 'Preview publication' }).click();
   const card = page.locator('.profile-card');
   const metrics = () => card.evaluate(node => [...node.querySelectorAll('.portrait, .identity > div > :first-child, .public-links li, .link-url, .outgoing-icon')]
-    .map(el => [getComputedStyle(el).fontSize, el.offsetWidth, el.offsetHeight]));
+    .map(el => [getComputedStyle(el).fontSize,
+      'offsetWidth' in el ? el.offsetWidth : undefined, 'offsetHeight' in el ? el.offsetHeight : undefined]));
   const preview = await metrics();
   assert.deepEqual(await card.locator('.link-url').allTextContents(), urls);
   assert.equal(await card.locator('a').count(), 0);
-  const evidence = process.env.PROFILE_EVIDENCE_DIR;
+  const evidence = process.env['PROFILE_EVIDENCE_DIR'];
   if (evidence) await page.screenshot({ path: evidence + '/preview.png' });
   await page.getByRole('button', { name: 'Save and publish' }).click();
   await page.getByText('Changes published', { exact: true }).waitFor();
   await page.goto(fixture.origin + '/profile');
   assert.deepEqual(await metrics(), preview);
   assert.deepEqual(await card.locator('.link-url').allTextContents(), urls);
-  assert.deepEqual(await card.locator('a').evaluateAll(rows => rows.map(a => a.href)), urls);
+  assert.deepEqual(await card.locator('a').evaluateAll(rows => rows.map(a => a instanceof HTMLAnchorElement ? a.href : null)), urls);
   assert.ok(await card.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
   if (evidence) await page.screenshot({ path: evidence + '/public.png' });
   await page.setViewportSize({ width: 320, height: 720 });
@@ -198,7 +212,7 @@ test('publish an announcement and a linked post, filter the timeline and measure
   await context.route('https://**/*', route => route.fulfill({ path: 'public/profile-assets/profile-background.webp', contentType: 'image/webp' }));
   const page = await context.newPage();
   await page.goto(fixture.origin + '/profile/admin');
-  const click = name => page.getByRole('button', { name, exact: true }).click();
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
   await page.getByLabel('Display name', { exact: true }).fill('新快速');
   await click('Add link');
   await page.getByLabel('Link label').fill('GitHub');
@@ -247,10 +261,12 @@ test('publish an announcement and a linked post, filter the timeline and measure
     await page.emulateMedia({ colorScheme: width === 320 ? 'dark' : 'light' });
     const assertSingleRow = () => page.waitForFunction(() => {
       const bar = document.querySelector('.filters');
-      const visible = [...bar.children].filter(el => !el.hidden);
+      if (!bar) return false;
+      const visible = [...bar.children].filter(el => !('hidden' in el && el.hidden));
       const rects = visible.map(el => el.getBoundingClientRect());
-      return document.documentElement.scrollWidth <= innerWidth && bar.scrollWidth <= bar.clientWidth
-        && rects.every(rect => rect.height >= 44 && Math.abs(rect.y - rects[0].y) < 1);
+      const first = rects[0];
+      return !!first && document.documentElement.scrollWidth <= innerWidth && bar.scrollWidth <= bar.clientWidth
+        && rects.every(rect => rect.height >= 44 && Math.abs(rect.y - first.y) < 1);
     });
     await assertSingleRow();
     if (await page.locator('.filters select').isVisible()) {
@@ -261,7 +277,7 @@ test('publish an announcement and a linked post, filter the timeline and measure
     await assertSingleRow();
     assert.deepEqual(await page.locator('.post:visible h4').allTextContents(), [digest.title]);
     await click('All');
-    if (process.env.PROFILE_EVIDENCE_DIR) await page.screenshot({ path: process.env.PROFILE_EVIDENCE_DIR + '/feed-' + width + '.png', fullPage: true });
+    if (process.env['PROFILE_EVIDENCE_DIR']) await page.screenshot({ path: process.env['PROFILE_EVIDENCE_DIR'] + '/feed-' + width + '.png', fullPage: true });
   }
 });
 
@@ -273,7 +289,7 @@ test('recent posts switches preserve independent preferences and preview visibil
   const profile = { name: '新快速', bio: '', image: '', links: [],
     posts: [{ source: 'notice', title: 'お知らせ本文', date: '2026-12-11T14:00', url: '', image: '', summary: '' }] };
   await fixture.env.PROFILE_DB.prepare('UPDATE personal_profile SET document=? WHERE id=1').bind(JSON.stringify(normalizeProfile(profile))).run();
-  for (const [locale, colorScheme, width] of [['ja-JP','light',320], ['en-US','dark',1440]]) {
+  for (const [locale, colorScheme, width] of [['ja-JP','light',320], ['en-US','dark',1440]] as const) {
     const page = await browser.newPage({ locale, colorScheme, viewport: { width, height: 800 } });
     await page.goto(fixture.origin + '/profile/admin');
     const master = page.getByRole('switch', { name: /最近の投稿を表示|Show recent posts/ });
@@ -296,10 +312,11 @@ test('recent posts switches preserve independent preferences and preview visibil
     assert.equal(await ai.isChecked(), true);
     assert.equal(await mode.inputValue(), 'ab');
     await ai.press('Space');
-    assert.ok((await mode.boundingBox()).height >= 44);
+    const bounds = await mode.boundingBox();
+    assert.ok(bounds && bounds.height >= 44);
     await mode.selectOption('B');
     await preview();
-    assert.match(await page.locator('#feed-preview').textContent(), /OpenAI.*B固定|OpenAI.*B only/);
+    assert.match(await page.locator('#feed-preview').textContent() ?? '', /OpenAI.*B固定|OpenAI.*B only/);
     await page.locator('#close-preview').click();
     await digest.press('Space');
     await preview();
@@ -317,8 +334,8 @@ test('recent posts switches preserve independent preferences and preview visibil
     await master.press('Space');
     assert.equal(await digest.isChecked(), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    if (process.env.PROFILE_EVIDENCE_DIR) await page.locator('.feed-settings').screenshot({
-      path: process.env.PROFILE_EVIDENCE_DIR + '/switch-' + width + '.png' });
+    if (process.env['PROFILE_EVIDENCE_DIR']) await page.locator('.feed-settings').screenshot({
+      path: process.env['PROFILE_EVIDENCE_DIR'] + '/switch-' + width + '.png' });
     await preview();
     await save();
     assert.equal(await digest.isChecked(), false);
@@ -350,7 +367,7 @@ test('fixed digest layouts preserve repository links and do not count disclosure
   const digest = { title: '見出しを調整', summary: '見出しを短くしました。', repos };
   await db.prepare("INSERT INTO profile_digests VALUES ('2026-12-12','test',0,?)").bind(JSON.stringify(digest)).run();
   const page = await browser.newPage({ locale: 'ja-JP', viewport: { width: 320, height: 800 } });
-  const requests = [];
+  const requests: string[] = [];
   page.on('request', request => { if (request.url().includes('/measure/')) requests.push(request.url()); });
   await page.context().route('https://github.com/**', route => route.fulfill({ body: 'fixture' }));
   for (const githubDigestMode of ['A', 'B']) {
@@ -368,7 +385,7 @@ test('fixed digest layouts preserve repository links and do not count disclosure
   assert.equal(await links.first().locator('span').first().textContent(), '変更を確認');
   const more = page.locator('.repo-list summary');
   await more.press('Enter');
-  assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a.href)), repos.map(r => r.url));
+  assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a instanceof HTMLAnchorElement ? a.href : null)), repos.map(r => r.url));
   const [tab] = await Promise.all([page.waitForEvent('popup'), links.last().click()]);
   await tab.close();
   await more.press('Space');
@@ -386,14 +403,15 @@ test('copy by keyboard reports success and denial without duplicating pending wr
   for (const [locale, success, failure] of [
     ['ja-JP', 'URLをコピーしました', 'URLを選択してコピーしてください'],
     ['en-US', 'URL copied', 'Select and copy the URL'],
-  ]) {
+  ] as const) {
     const page = await browser.newPage({ locale });
     await page.addInitScript(() => {
       window.writes = [];
       Object.defineProperty(navigator, 'clipboard', { value: {
-        writeText(value) {
+        writeText(value: string) {
+          if (!window.writes) throw new Error("Missing clipboard fixture");
           window.writes.push(value);
-          return new Promise((resolve, reject) => { window.finish = ok => ok ? resolve() : reject(new Error('denied')); });
+          return new Promise<void>((resolve, reject) => { window.finish = ok => ok ? resolve() : reject(new Error('denied')); });
         },
       } });
     });
@@ -405,7 +423,10 @@ test('copy by keyboard reports success and denial without duplicating pending wr
       await button.press('Enter');
       assert.equal(await button.getAttribute('aria-busy'), 'true');
       assert.deepEqual(await page.evaluate(() => window.writes), ok ? [profileURL] : [profileURL, profileURL]);
-      await page.evaluate(value => window.finish(value), ok);
+      await page.evaluate(value => {
+        if (!window.finish) throw new Error('Missing clipboard operation');
+        window.finish(value);
+      }, ok);
       await page.locator('#copy-url:not([aria-busy])').waitFor();
       assert.equal(await page.locator('#copy-status').textContent(), ok ? success : failure);
     }
@@ -436,10 +457,13 @@ test('invalid responses keep the editor closed or preserve the pending preview',
   const confirm = page.locator('#confirm-publish');
   for (const mismatch of ['revision', 'document']) {
     await page.route(pattern, route => {
-      const { profile, revision } = route.request().postDataJSON();
+      const request: unknown = route.request().postDataJSON();
+      assert.ok(object(request));
+      const { profile, revision } = request;
+      assert.ok(object(profile));
       assert.equal(revision, 0);
-      assert.equal(profile.name, 'Pending example');
-      if (mismatch === 'document') profile.name = 'Wrong example';
+      assert.equal(profile['name'], 'Pending example');
+      if (mismatch === 'document') profile['name'] = 'Wrong example';
       return route.fulfill({ json: { revision: mismatch === 'revision' ? 2 : 1, profile } });
     });
     await confirm.click();
@@ -463,7 +487,8 @@ test('changing only the digest mode marks edits and stale recovery cannot clear 
   page.setDefaultTimeout(6000);
   await page.route('https://**/*', route => route.abort());
   const original = normalizeProfile({ name: 'Original', image: '', bio: '', links: [] });
-  let snapshot = { revision: 5, profile: original };
+  assert.ok(original);
+  let snapshot: { revision: number; profile: ReturnType<typeof normalizeProfile> } = { revision: 5, profile: original };
   await page.route('**/profile/admin/api*', route => route.request().method() === 'PUT'
     ? route.fulfill({ status: 409 }) : route.fulfill({ json: snapshot }));
   await page.goto(fixture.origin + '/profile/admin');
