@@ -60,6 +60,15 @@
       "noFallthroughCasesInSwitch",
       "noImplicitOverride",
       "noPropertyAccessFromIndexSignature"
+    ],
+    ".github/quality/tsconfig.json": [
+      "strict",
+      "noUncheckedIndexedAccess",
+      "exactOptionalPropertyTypes",
+      "noImplicitReturns",
+      "noFallthroughCasesInSwitch",
+      "noImplicitOverride",
+      "noPropertyAccessFromIndexSignature"
     ]
   }
 }

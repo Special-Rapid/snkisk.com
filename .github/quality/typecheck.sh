@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+.github/quality/node_modules/.bin/tsc -p .github/quality/tsconfig.json
 npm ci --ignore-scripts --no-audit --no-fund
 
 node_modules/.bin/tsc -b

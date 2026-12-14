@@ -4,11 +4,16 @@ import { isAbsolute, relative, resolve, dirname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-export function testContract(root, spec) {
-  if (!spec || !['project', 'type', 'accept', 'reject'].every(k =>
-    typeof spec[k] === 'string' && spec[k].length > 0 && spec[k].length <= 500 && !/[\r\n;]|\/\*|\/\/|@ts-/i.test(spec[k]))) {
-    throw new Error('Expected a project, type and two single-line assignments');
-  }
+function field(input: unknown) {
+  if (typeof input !== 'string' || !input.length || input.length > 500 || /[\r\n;]|\/\*|\/\/|@ts-/i.test(input))
+    throw new Error('Expected a nonempty single-line contract field');
+  return input;
+}
+
+export function testContract(root: string, input: unknown) {
+  if (!input || typeof input !== 'object' || !('project' in input) || !('type' in input) ||
+      !('accept' in input) || !('reject' in input)) throw new Error('Missing contract fields');
+  const spec = {project:field(input.project), type:field(input.type), accept:field(input.accept), reject:field(input.reject)};
   const project = realpathSync(resolve(root, spec.project));
   const path = relative(realpathSync(root), project);
   if (path.startsWith('..' + sep) || isAbsolute(path) || !/tsconfig(?:\.[^/]+)?\.json$/.test(path))
@@ -32,12 +37,12 @@ export function testContract(root, spec) {
   host.getSourceFile = (file, ...args) => file === name
     ? ts.createSourceFile(file, code, options.target ?? ts.ScriptTarget.Latest, true)
     : original(file, ...args);
-  const program = ts.createProgram({rootNames:[...config.fileNames, name], options, host, projectReferences:config.projectReferences});
+  const program = ts.createProgram({rootNames:[...config.fileNames, name], options, host, ...(config.projectReferences ? {projectReferences:config.projectReferences} : {})});
   const source = program.getSourceFile(name);
   if (!source || program.getSyntacticDiagnostics(source).length) throw new Error('Invalid contract syntax');
   const diagnostics = program.getSemanticDiagnostics(source);
   const [error] = diagnostics;
-  if (diagnostics.length !== 1 || error.code !== 2322 || error.start === undefined ||
+  if (diagnostics.length !== 1 || !error || error.code !== 2322 || error.start === undefined ||
       source.getLineAndCharacterOfPosition(error.start).line !== 2) {
     throw new Error('Expected only TS2322 on the rejected assignment, got ' +
       diagnostics.map(d => d.code + '@' + (source.getLineAndCharacterOfPosition(d.start ?? 0).line+1)).join(', '));
@@ -46,6 +51,6 @@ export function testContract(root, spec) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const input = JSON.parse(readFileSync(new URL('./contract.json', import.meta.url), 'utf8'));
+  const input: unknown = JSON.parse(readFileSync(new URL('./contract.json', import.meta.url), 'utf8'));
   console.log(JSON.stringify(testContract(process.cwd(), input)));
 }
