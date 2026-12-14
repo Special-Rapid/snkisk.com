@@ -13,14 +13,13 @@ const publishedFiles = [
   'profile-assets/github.svg',
   'profile-assets/activity.svg',
   'profile-assets/arrow-up-right.svg',
-  'profile-assets/admin.mjs',
   'llms.txt',
   'media/sources.json',
   'robots.txt',
   'sitemap.xml',
 ];
 
-const modules = new Map(['model', 'copy', 'share', 'timeline'].map(name =>
+const modules = new Map(['model', 'copy', 'share', 'timeline', 'admin'].map(name =>
   ['profile-assets/' + name + '.mjs', 'shared/profile/' + name + '.mts'] as const));
 
 async function compileProfile(root: string, source: string) {

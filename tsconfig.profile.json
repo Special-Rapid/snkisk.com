@@ -24,6 +24,7 @@
     "shared/profile/model.mts",
     "shared/profile/copy.mts",
     "shared/profile/share.mts",
+    "shared/profile/admin.mts",
     "shared/profile/timeline.mts",
     "workers/profile-digest/index.mts",
     "functions/profile/index.ts",
