@@ -57,7 +57,7 @@ export async function profileBrowserFixture(mock) {
           outgoing.writeHead(404).end();
           return;
         }
-        const data = await readFile(new URL('../../public/profile-assets/' + name, import.meta.url));
+        const data = await readFile(new URL('../../dist/profile-assets/' + name, import.meta.url));
         outgoing.writeHead(200, { 'Content-Type': types[match[1]] });
         outgoing.end(data);
         return;

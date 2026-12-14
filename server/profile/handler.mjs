@@ -1,7 +1,7 @@
 import { automaticPosts, digestPosts } from './feeds.mjs';
 import { assignment, record, totals } from './experiment.mjs';
 import { resolveLocale } from '../../public/profile-assets/copy.mjs';
-import { normalizeProfile } from '../../public/profile-assets/model.mjs';
+import { normalizeProfile } from '../../shared/profile/model.mts';
 import { isAdministrator } from './auth.mjs';
 import { publishSnapshot, readSnapshot } from './storage.mjs';
 import { renderEditor, renderPublic } from './view.mjs';

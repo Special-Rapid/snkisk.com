@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeProfile, profileURL } from '../public/profile-assets/model.mjs';
+import { normalizeProfile, profileURL } from '../shared/profile/model.mts';
 import { onProfile } from '../server/profile/handler.mjs';
 import { profileFixture } from './support/profile-fixture.mjs';
 
@@ -255,5 +255,16 @@ test('turning off during search prevents inference and stopping during inference
     });
     assert.equal(result, 'hidden');
     assert.deepEqual(await digestPosts(db, base.links), []);
+  }
+});
+
+test('shared model preserves missing fields, explicit false and empty lists', () => {
+  const basic = { name: 'A', image: '', bio: '', links: [] };
+  assert.deepEqual(normalizeProfile(basic), basic);
+  const explicit = { ...basic, githubAiEnabled: false, posts: [] };
+  assert.deepEqual(normalizeProfile(explicit), explicit);
+  for (const bad of [null, [], { ...basic, posts: [null] }, { ...basic, links: [false] },
+    { ...basic, githubAiEnabled: 0 }, { ...basic, githubDigestMode: 'C' }]) {
+    assert.equal(normalizeProfile(bad), null);
   }
 });

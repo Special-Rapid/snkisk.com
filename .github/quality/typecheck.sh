@@ -7,3 +7,4 @@ npm ci --ignore-scripts --no-audit --no-fund
 node_modules/.bin/tsc -b
 node_modules/.bin/tsc -p tsconfig.declarations.json
 node_modules/.bin/tsc -p tsconfig.qa.json
+node_modules/.bin/tsc -p tsconfig.profile.json
