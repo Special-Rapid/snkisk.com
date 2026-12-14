@@ -16,9 +16,11 @@
       "ES2022",
       "DOM"
     ],
-    "erasableSyntaxOnly": true
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true
   },
   "files": [
-    "shared/profile/model.mts"
+    "shared/profile/model.mts",
+    "workers/profile-digest/index.mts"
   ]
 }

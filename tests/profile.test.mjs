@@ -67,7 +67,7 @@ test('profile validation keeps only accepted field values and normalized HTTPS U
   assert.equal(normalizeProfile({ ...profile, image: 'http://example.com/avatar.jpg' }), null);
 });
 
-import { runDaily } from '../workers/profile-digest/index.mjs';
+import { runDaily } from '../workers/profile-digest/index.mts';
 import { assignment, record, totals } from '../server/profile/experiment.mjs';
 import { automaticPosts, digestPosts, notePosts } from '../server/profile/feeds.mjs';
 import { publishSnapshot, readSnapshot } from '../server/profile/storage.mjs';
@@ -266,5 +266,95 @@ test('shared model preserves missing fields, explicit false and empty lists', ()
   for (const bad of [null, [], { ...basic, posts: [null] }, { ...basic, links: [false] },
     { ...basic, githubAiEnabled: 0 }, { ...basic, githubDigestMode: 'C' }]) {
     assert.equal(normalizeProfile(bad), null);
+  }
+});
+
+test('the scheduled digest rejects inconsistent result counts before inference', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  env.OPENAI_API_KEY = 'fixture';
+  const db = env.PROFILE_DB;
+  await publishSnapshot(db, 0, base);
+  const cases = [
+    { total_count: 1, items: [] },
+    { total_count: 0, items: [{}] },
+    { total_count: -1, items: [] },
+    { total_count: 0, incomplete_results: 'false', items: [] },
+  ];
+  for (const [i, result] of cases.entries()) {
+    await assert.rejects(runDaily(env, Date.UTC(2026, 11, 13 + i), async url => {
+      assert.ok(url.startsWith('https://api.github.com/search/issues'));
+      return Response.json(result);
+    }), /Incomplete search/);
+  }
+  assert.deepEqual(await digestPosts(db, base.links), []);
+});
+
+test('a malformed summary cannot be published', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  env.OPENAI_API_KEY = 'fixture';
+  const db = env.PROFILE_DB;
+  await publishSnapshot(db, 0, base);
+  const now = Date.parse('2026-12-12T15:25:00Z');
+  await assert.rejects(runDaily(env, now, async url => {
+    if (url.includes('/issues')) return Response.json({ total_count: 1, items: [{
+      user: { login: 'Special-Rapid', id: 159123579 }, created_at: '2026-12-12T03:00:00Z',
+      title: 'Activity', html_url: 'https://github.com/Special-Rapid/demo/issues/1',
+    }] });
+    if (url.includes('/commits')) return Response.json({ total_count: 0, items: [] });
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    const text = JSON.stringify({ title: 'Title', summary: 'Summary', details: [false] });
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+  }), /Invalid detail/);
+  assert.deepEqual(await digestPosts(db, base.links), []);
+});
+
+test('normalizing a stored URL must not enable a hidden digest', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  await publishSnapshot(env.PROFILE_DB, 0, { ...base, links: [{ ...account, url: 'https://github.com/x/../Special-Rapid' }] });
+  assert.equal(await runDaily(env, Date.now(), () => assert.fail('unexpected search')), 'hidden');
+});
+
+test('a partial activity list does not reach inference', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  env.OPENAI_API_KEY = 'fixture';
+  await publishSnapshot(env.PROFILE_DB, 0, base);
+  const item = { user: { login: 'Special-Rapid', id: 159123579 }, created_at: '2026-12-12T03:00:00Z',
+    title: 'Activity', html_url: 'https://github.com/Special-Rapid/demo/issues/1' };
+  const cases = [{ title: null }, { title: '' }, { html_url: 'broken' }, { html_url: '' }];
+  for (const [i, change] of cases.entries()) {
+    await assert.rejects(runDaily(env, Date.parse('2026-12-12T15:25:00Z') + i * 1000000, async url => {
+      assert.ok(url.includes('/issues'));
+      return Response.json({ total_count: 2, items: [item, { ...item, ...change }] });
+    }), /Incomplete activity|Invalid source link/);
+  }
+});
+
+test('invalid write counts fail closed at reservation and publication', async () => {
+  for (const stage of ['reserve', 'publish']) {
+    for (const changes of ['0', 2, null]) {
+      let requests = 0;
+      const db = { prepare: sql => ({
+        first: async () => ({ revision: 1, document: JSON.stringify(base) }),
+        bind: () => ({ run: async () => ({
+          meta: { changes: sql.startsWith(stage === 'reserve' ? 'INSERT' : 'UPDATE') ? changes : 1 },
+        }) }),
+      }) };
+      const env = { PROFILE_DB: db, OPENAI_API_KEY: 'fixture' };
+      await assert.rejects(runDaily(env, Date.parse('2026-12-12T15:25:00Z'), async url => {
+        requests++;
+        if (url.includes('/issues')) return Response.json({ total_count: 1, items: [{
+          user: { login: 'Special-Rapid', id: 159123579 }, created_at: '2026-12-12T03:00:00Z',
+          title: 'Activity', html_url: 'https://github.com/Special-Rapid/demo/issues/1',
+        }] });
+        if (url.includes('/commits')) return Response.json({ total_count: 0, items: [] });
+        const text = JSON.stringify({ title: 'Title', summary: 'Summary', details: ['Detail'] });
+        return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+      }), /Invalid write count/);
+      assert.equal(requests, stage === 'reserve' ? 0 : 3);
+    }
   }
 });
