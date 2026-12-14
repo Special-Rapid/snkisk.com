@@ -10,6 +10,8 @@ const publishedFiles = [
   'profile-assets/profile.css',
   'profile-assets/profile-background.webp',
   'profile-assets/share-2.svg',
+  'profile-assets/github.svg',
+  'profile-assets/activity.svg',
   'profile-assets/arrow-up-right.svg',
   'profile-assets/model.mjs',
   'profile-assets/timeline.mjs',

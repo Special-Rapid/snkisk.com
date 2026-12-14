@@ -114,6 +114,15 @@ export function renderEditor(locale) {
               <input id="githubDigestEnabled" type="checkbox" role="switch" aria-describedby="digest-hint" checked>
             </label>
             <p id="digest-hint" class="muted">${t.digestHint}</p>
+            <label><span>${t.aiSwitch}</span>
+              <input id="githubAiEnabled" type="checkbox" role="switch" aria-describedby="ai-hint" checked>
+            </label>
+            <p id="ai-hint" class="muted">${t.aiHint}</p>
+            <label for="githubDigestMode">${t.modeLabel}</label>
+            <select id="githubDigestMode" aria-describedby="mode-hint">
+              ${Object.entries(t.digestModes).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+            </select>
+            <p id="mode-hint" class="muted">${t.modeHint}</p>
           </div>
           <div id="post-fields"></div><p hidden id="post-limit">${t.limitPosts}</p>
           <details id="metrics" hidden><summary>${t.report}</summary><p></p></details>

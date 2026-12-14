@@ -10,9 +10,12 @@ export async function publishSnapshot(db, revision, profile) {
     `UPDATE personal_profile SET document = ?, revision = revision + 1 WHERE id = 1 AND revision = ?
        AND (? = 1 OR coalesce(json_array_length(document, '$.posts'),0) = 0)
        AND (? = 1 OR json_type(document, '$.timelineEnabled') IS NULL)
-       AND (? = 1 OR json_type(document, '$.githubDigestEnabled') IS NULL)`,
+       AND (? = 1 OR json_type(document, '$.githubDigestEnabled') IS NULL)
+       AND (? = 1 OR json_type(document, '$.githubAiEnabled') IS NULL)
+       AND (? = 1 OR json_type(document, '$.githubDigestMode') IS NULL)`,
   ).bind(document, revision, Number(Array.isArray(profile.posts)),
-    Number(typeof profile.timelineEnabled === 'boolean'), Number(typeof profile.githubDigestEnabled === 'boolean')).run();
+    Number(typeof profile.timelineEnabled === 'boolean'), Number(typeof profile.githubDigestEnabled === 'boolean'),
+    Number(typeof profile.githubAiEnabled === 'boolean'), Number(profile.githubDigestMode !== undefined)).run();
   if (result.meta.changes === 1) return revision + 1;
   const current = await readSnapshot(db);
   if (current.revision === revision + 1 && JSON.stringify(current.profile) === document) {

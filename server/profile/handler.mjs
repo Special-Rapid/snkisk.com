@@ -79,7 +79,7 @@ export async function onProfile({ request, env }) {
       for (const item of [...notes, ...digests]) {
         if (!posts.some(post => post.url === item.url)) posts.push(item);
       }
-      const experiment = posts.some(post => post.repos) ? await assignment(env.PROFILE_DB).catch(() => ({})) : {};
+      const experiment = posts.some(post => post.repos) ? await assignment(env.PROFILE_DB, profile.githubDigestMode).catch(() => ({})) : {};
       return html(renderPublic(locale, profile, undefined, posts, experiment));
     } catch {
       return html(renderPublic(locale, null, 'unavailable'), 503);

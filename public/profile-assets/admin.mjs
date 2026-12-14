@@ -89,7 +89,7 @@ function makeRow(link = { label: '', url: '', icon: '', visible: true }) {
 }
 
 const posts = get('post-fields');
-const switches = ['timelineEnabled', 'githubDigestEnabled'];
+const switches = ['timelineEnabled', 'githubDigestEnabled', 'githubAiEnabled'];
 
 function syncPosts() {
   const full = posts.children.length >= limits.posts;
@@ -151,6 +151,7 @@ for (const kind of ['post','notice']) {
 
 function setFields(profile) {
   for (const key of switches) get(key).checked = profile[key] !== false;
+  get('githubDigestMode').value = profile.githubDigestMode ?? 'ab';
   posts.replaceChildren(...(profile.posts ?? []).map(postFields));
   syncPosts();
   for (const name of ['name', 'bio', 'image']) editor.elements[name].value = profile[name];
@@ -177,6 +178,8 @@ function collectFields() {
   for (const key of switches) {
     if (!get(key).checked || published?.[key] !== undefined) result[key] = get(key).checked;
   }
+  const mode = get('githubDigestMode').value;
+  if (mode !== 'ab' || published?.githubDigestMode !== undefined) result.githubDigestMode = mode;
   return result;
 }
 
@@ -267,7 +270,9 @@ function renderPreview() {
   const hidden = captured.timelineEnabled === false;
   if (!hidden) card.insertAdjacentHTML('beforeend', timeline(captured.posts ?? [], strings, 'A', true));
   get('feed-preview').textContent = hidden ? strings.timelineOff
-    : captured.githubDigestEnabled === false ? strings.digestOff : strings.digestOn;
+    : captured.githubDigestEnabled === false ? strings.digestOff
+    : [captured.githubAiEnabled === false ? strings.savedOnly : strings.digestOn,
+      strings.digestModes[captured.githubDigestMode ?? 'ab']].join(' · ');
   preview.replaceChildren(card);
 }
 

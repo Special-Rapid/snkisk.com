@@ -134,7 +134,8 @@ test('profile uses the browser language and follows the OS appearance without se
     const root = page.locator('html');
     assert.equal(await root.getAttribute('lang'), 'ja');
     assert.equal(await root.getAttribute('dir'), 'ltr');
-    assert.equal(await page.getByRole('combobox').count(), 0);
+    assert.deepEqual(await page.getByRole('combobox').evaluateAll(nodes => nodes.map(node => node.id)),
+      path === '/profile/admin' ? ['githubDigestMode'] : []);
     assert.equal(await root.evaluate((node) => getComputedStyle(node).colorScheme), 'light');
     await page.emulateMedia({ colorScheme: 'dark' });
     assert.equal(await root.evaluate((node) => getComputedStyle(node).colorScheme), 'dark');
@@ -290,6 +291,16 @@ test('recent posts switches preserve independent preferences and preview visibil
     await preview();
     assert.ok(await page.locator('#confirm-publish').isDisabled());
     await page.locator('#close-preview').click();
+    const ai = page.getByRole('switch', { name: /AI/ });
+    const mode = page.getByRole('combobox', { name: /GitHub/ });
+    assert.equal(await ai.isChecked(), true);
+    assert.equal(await mode.inputValue(), 'ab');
+    await ai.press('Space');
+    assert.ok((await mode.boundingBox()).height >= 44);
+    await mode.selectOption('B');
+    await preview();
+    assert.match(await page.locator('#feed-preview').textContent(), /OpenAI.*B固定|OpenAI.*B only/);
+    await page.locator('#close-preview').click();
     await digest.press('Space');
     await preview();
     assert.equal(await page.locator('#preview-card .post').count(), 1);
@@ -301,6 +312,8 @@ test('recent posts switches preserve independent preferences and preview visibil
     assert.equal(await master.isChecked(), false);
     assert.equal(await digest.isChecked(), false);
     assert.equal(await page.locator('[data-post-field="title"]').inputValue(), 'お知らせ本文');
+    assert.equal(await ai.isChecked(), false);
+    assert.equal(await mode.inputValue(), 'B');
     await master.press('Space');
     assert.equal(await digest.isChecked(), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -310,9 +323,55 @@ test('recent posts switches preserve independent preferences and preview visibil
     await save();
     assert.equal(await digest.isChecked(), false);
     await digest.press('Space');
+    await mode.selectOption('A');
     await preview();
     await save();
     assert.equal(await digest.isChecked(), true);
+    assert.equal(await ai.isChecked(), false);
+    assert.equal(await mode.inputValue(), 'A');
+    await mode.selectOption('ab');
+    await ai.press('Space');
+    await preview();
+    await save();
+    assert.equal(await ai.isChecked(), true);
+    assert.equal(await mode.inputValue(), 'ab');
     await page.close();
   }
+});
+
+test('fixed digest layouts preserve repository links and do not count disclosure or navigation', async t => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const db = fixture.env.PROFILE_DB;
+  const repos = ['Special-Rapid/demo', 'other/demo', 'Special-Rapid/site', 'other/long-name', 'Special-Rapid/test']
+    .map(repo => ({ repo, url: 'https://github.com/' + repo + '/issues/1', detail: repo + '：変更を確認' }));
+  const digest = { title: '見出しを調整', summary: '見出しを短くしました。', repos };
+  await db.prepare("INSERT INTO profile_digests VALUES ('2026-12-12','test',0,?)").bind(JSON.stringify(digest)).run();
+  const page = await browser.newPage({ locale: 'ja-JP', viewport: { width: 320, height: 800 } });
+  const requests = [];
+  page.on('request', request => { if (request.url().includes('/measure/')) requests.push(request.url()); });
+  await page.context().route('https://github.com/**', route => route.fulfill({ body: 'fixture' }));
+  for (const githubDigestMode of ['A', 'B']) {
+    const profile = normalizeProfile({ name: 'Example', image: '', bio: '', githubAiEnabled: false, githubDigestMode,
+      links: [{ label: 'GitHub', url: 'https://github.com/Special-Rapid', icon: '', visible: true }] });
+    await db.prepare('UPDATE personal_profile SET document=? WHERE id=1').bind(JSON.stringify(profile)).run();
+    await page.goto(fixture.origin + '/profile');
+    await page.locator('[data-digest]').waitFor({ timeout: 3000 });
+    assert.equal(await page.locator('.activity-art').count(), Number(githubDigestMode === 'A'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  }
+  const links = page.locator('.repo-list a:visible');
+  assert.equal(await links.count(), 3);
+  assert.deepEqual(await links.locator('strong').allTextContents(), ['demo', 'other/demo', 'site']);
+  assert.equal(await links.first().locator('span').first().textContent(), '変更を確認');
+  const more = page.locator('.repo-list summary');
+  await more.press('Enter');
+  assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a.href)), repos.map(r => r.url));
+  const [tab] = await Promise.all([page.waitForEvent('popup'), links.last().click()]);
+  await tab.close();
+  await more.press('Space');
+  assert.equal(await links.count(), 3);
+  assert.deepEqual(requests, []);
 });

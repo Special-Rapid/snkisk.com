@@ -122,6 +122,8 @@ test('daily worker paginates, verifies evidence, uses one low effort response an
     calls++;
     assert.equal(url, 'https://api.openai.com/v1/responses');
     const body = JSON.parse(options.body);
+    assert.match(body.instructions, /利用者の変化/);
+    assert.match(body.instructions, /公開・完了・効果を推測しない/);
     assert.equal(body.model, 'gpt-6-luna');
     assert.equal(body.reasoning.effort, 'low');
     assert.deepEqual(JSON.parse(body.input), [{ repo: 'Special-Rapid/example', titles: ['Update profile'] }]);
@@ -202,6 +204,26 @@ test('timeline and digest switches gate automatic and manual content without era
       }
     }
   }
+  for (const githubDigestMode of ['A', 'B', 'ab']) {
+    const profile = normalizeProfile({ ...saved, timelineEnabled: true, githubDigestEnabled: true,
+      githubAiEnabled: false, githubDigestMode });
+    assert.equal(await publishSnapshot(db, revision, profile), ++revision);
+    assert.equal(await runDaily(env, Date.now(), () => assert.fail('unexpected fetch')), 'hidden');
+    const html = await (await onProfile({ request: new Request(profileURL), env })).text();
+    assert.match(html, /data-digest/);
+    if (githubDigestMode === 'ab') assert.match(html, /data-ticket="[AB]\./);
+    else {
+      assert.match(html, /data-ticket=""/);
+      assert.equal(html.includes('activity-art'), githubDigestMode === 'A');
+      assert.equal(html.includes('Published'), githubDigestMode === 'B');
+    }
+    for (const key of ['githubAiEnabled', 'githubDigestMode']) {
+      const legacy = { ...profile };
+      delete legacy[key];
+      assert.equal(await publishSnapshot(db, revision, legacy), null);
+      assert.equal(normalizeProfile({ ...profile, [key]: 'false' }), null);
+    }
+  }
   assert.deepEqual((await readSnapshot(db)).profile.posts, [manual]);
 });
 
@@ -212,10 +234,10 @@ test('turning off during search prevents inference and stopping during inference
   const db = env.PROFILE_DB;
   let revision = 0;
   const now = Date.parse('2026-12-12T15:25:00Z');
-  for (const stage of ['search', 'inference']) {
-    assert.equal(await publishSnapshot(db, revision, { ...base, timelineEnabled: true, githubDigestEnabled: true }), ++revision);
+  for (const stage of ['search', 'ai', 'inference']) {
+    assert.equal(await publishSnapshot(db, revision, { ...base, timelineEnabled: true, githubDigestEnabled: true, githubAiEnabled: true }), ++revision);
     const stop = async () => {
-      const profile = { ...base, timelineEnabled: stage !== 'inference', githubDigestEnabled: stage !== 'search' };
+      const profile = { ...base, timelineEnabled: stage !== 'inference', githubDigestEnabled: stage !== 'search', githubAiEnabled: stage !== 'ai' };
       assert.equal(await publishSnapshot(db, revision, profile), ++revision);
     };
     const result = await runDaily(env, now + revision * 1000000, async url => {
@@ -223,7 +245,7 @@ test('turning off during search prevents inference and stopping during inference
         user: { login: 'Special-Rapid', id: 159123579 }, created_at: '2026-12-12T03:00:00Z',
         title: 'Activity', html_url: 'https://github.com/Special-Rapid/demo/issues/1' }] });
       if (url.includes('/commits')) {
-        if (stage === 'search') await stop();
+        if (stage !== 'inference') await stop();
         return Response.json({ total_count: 0, items: [] });
       }
       assert.equal(stage, 'inference');
