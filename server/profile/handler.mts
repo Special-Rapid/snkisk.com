@@ -1,10 +1,12 @@
-import { automaticPosts, digestPosts } from './feeds.mjs';
-import { assignment, record, totals } from './experiment.mjs';
+import { natural, object, type Environment } from './bindings.mts';
+import type { Post } from '../../shared/profile/timeline.mts';
+import { automaticPosts, digestPosts } from './feeds.mts';
+import { assignment, record, totals } from './experiment.mts';
 import { resolveLocale } from '../../shared/profile/copy.mts';
 import { normalizeProfile } from '../../shared/profile/model.mts';
-import { isAdministrator } from './auth.mjs';
-import { publishSnapshot, readSnapshot } from './storage.mjs';
-import { renderEditor, renderPublic } from './view.mjs';
+import { isAdministrator } from './auth.mts';
+import { publishSnapshot, readSnapshot } from './storage.mts';
+import { renderEditor, renderPublic } from './view.mts';
 
 const responseHeaders = {
   'Cache-Control': 'private, no-store',
@@ -16,14 +18,14 @@ const responseHeaders = {
 
 const maxRequestBytes = 448 * 1024;
 
-function reply(request, body, status, type, moreHeaders = {}) {
+function reply(request: Request, body: string, status: number, type: string, moreHeaders: Record<string, string> = {}) {
   return new Response(request.method === 'HEAD' ? null : body, {
     status,
     headers: { ...responseHeaders, 'Content-Type': type, ...moreHeaders },
   });
 }
 
-async function readPublication(request) {
+async function readPublication(request: Request): Promise<unknown> {
   if (!request.body) return null;
   const reader = request.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -40,7 +42,8 @@ async function readPublication(request) {
       }
       text += decoder.decode(value, { stream: true });
     }
-    return JSON.parse(text + decoder.decode());
+    const value: unknown = JSON.parse(text + decoder.decode());
+    return value;
   } catch {
     await reader.cancel().catch(() => {});
     return null;
@@ -49,17 +52,17 @@ async function readPublication(request) {
   }
 }
 
-export async function onProfile({ request, env }) {
+export async function onProfile({ request, env }: { request: Request; env: Environment }) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, '');
   const api = path === '/profile/admin/api';
   const method = request.method;
-  const json = (value, status = 200, headers) => reply(request, JSON.stringify(value), status, 'application/json; charset=utf-8', headers);
-  const plain = (text, status, headers) => reply(request, text, status, 'text/plain; charset=utf-8', headers);
-  const html = (text, status = 200) => reply(request, text, status, 'text/html; charset=utf-8', { Vary: 'Accept-Language' });
-  const locale = resolveLocale(request.headers.get('Accept-Language')?.split(',')[0].split(';')[0].trim());
+  const json = (value: unknown, status = 200, headers?: Record<string, string>) => reply(request, JSON.stringify(value), status, 'application/json; charset=utf-8', headers);
+  const plain = (text: string, status: number, headers?: Record<string, string>) => reply(request, text, status, 'text/plain; charset=utf-8', headers);
+  const html = (text: string, status = 200) => reply(request, text, status, 'text/html; charset=utf-8', { Vary: 'Accept-Language' });
+  const locale = resolveLocale(request.headers.get('Accept-Language')?.split(',')[0]?.split(';')[0]?.trim());
   const measure = /^\/profile\/measure\/(view|click)$/.exec(path);
-  if (measure) {
+  if (measure?.[1]) {
     if (method !== 'POST' || request.headers.get('Origin') !== url.origin) return plain('', 403);
     try {
       const saved = await record(env.PROFILE_DB, request.headers.get('X-Profile-View') ?? '', measure[1]);
@@ -75,7 +78,7 @@ export async function onProfile({ request, env }) {
         automaticPosts(profile.links).catch(() => []),
         profile.githubDigestEnabled === false ? [] : digestPosts(env.PROFILE_DB, profile.links).catch(() => []),
       ]);
-      const posts = [...(profile.posts ?? [])];
+      const posts: Post[] = [...(profile.posts ?? [])];
       for (const item of [...notes, ...digests]) {
         if (!posts.some(post => post.url === item.url)) posts.push(item);
       }
@@ -99,17 +102,20 @@ export async function onProfile({ request, env }) {
   try {
     if (method === 'GET') {
       const snapshot = await readSnapshot(env.PROFILE_DB);
-      if (url.searchParams.has('report')) snapshot.report = await totals(env.PROFILE_DB).catch(() => null);
+      if (url.searchParams.has('report')) {
+        return json({ ...snapshot, report: await totals(env.PROFILE_DB).catch(() => null) });
+      }
       return json(snapshot);
     }
     if (request.headers.get('Origin') !== url.origin) return json({ error: 'origin' }, 403);
-    if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    if (request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
       return json({ error: 'content-type' }, 415);
     }
     const publication = await readPublication(request);
-    const expected = publication?.revision;
-    const profile = normalizeProfile(publication?.profile);
-    if (!Number.isSafeInteger(expected) || expected < 0 || expected >= Number.MAX_SAFE_INTEGER || !profile) {
+    if (!object(publication)) return json({ error: 'validation' }, 400);
+    const expected = publication['revision'];
+    const profile = normalizeProfile(publication['profile']);
+    if (!natural(expected) || expected >= Number.MAX_SAFE_INTEGER || !profile) {
       return json({ error: 'validation' }, 400);
     }
     const revision = await publishSnapshot(env.PROFILE_DB, expected, profile);

@@ -1,18 +1,23 @@
+import type { Profile } from '../../shared/profile/model.mts';
+import type { Post } from '../../shared/profile/timeline.mts';
 import { timeline } from '../../shared/profile/timeline.mts';
 import qrcode from 'qrcode-generator';
 import { copy } from '../../shared/profile/copy.mts';
 import { limits, profileURL } from '../../shared/profile/model.mts';
 
-const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escape = (value) => value.replace(/[&<>"']/g, (character) => entities[character]);
-const label = (t, key) => `<span>${escape(t[key])}</span>`;
-const newTab = (t) => `target="_blank" rel="noopener noreferrer" title="${escape(t.newTab)}"`;
+type Locale = keyof typeof copy;
+type Labels = typeof copy[Locale];
+type TextKey = { [K in keyof Labels]: Labels[K] extends string ? K : never }[keyof Labels];
+const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escape = (value: string) => value.replace(/[&<>"']/g, (character: string) => entities[character] ?? character);
+const label = (t: Labels, key: TextKey) => `<span>${escape(t[key])}</span>`;
+const newTab = (t: Labels) => `target="_blank" rel="noopener noreferrer" title="${escape(t.newTab)}"`;
 const qr = qrcode(0, 'M');
 qr.addData(profileURL);
 qr.make();
 const qrImage = 'data:image/svg+xml,' + encodeURIComponent(qr.createSvgTag(7));
 
-function document(locale, title, body, module, pageClass = '') {
+function document(locale: Locale, title: string, body: string, module: '' | 'share' | 'admin', pageClass = '') {
   const publicPage = pageClass === 'public-page';
   const light = publicPage ? '#faf6fc' : '#f5f0e8';
   const dark = publicPage ? '#21202e' : '#211e1c';
@@ -33,7 +38,7 @@ function document(locale, title, body, module, pageClass = '') {
 </html>`;
 }
 
-function publicCard(profile, t) {
+function publicCard(profile: Profile, t: Labels) {
   const links = profile.links.filter((item) => item.visible);
   return `<article class="profile-card">
     <div class="identity">
@@ -48,7 +53,8 @@ function publicCard(profile, t) {
   </article>`;
 }
 
-export function renderPublic(locale, profile, state = 'unpublished', posts = [], experiment = {}) {
+export function renderPublic(locale: Locale, profile: Profile | null, state: 'unpublished' | 'unavailable' = 'unpublished',
+  posts: readonly Post[] = [], experiment: { variant?: 'A' | 'B'; ticket?: string } = {}) {
   const t = copy[locale];
   const card = profile ? publicCard(profile, t) :
     `<article class="profile-card"><h1>${label(t, 'profile')}</h1><p>${label(t, state)}</p></article>`;
@@ -70,7 +76,7 @@ export function renderPublic(locale, profile, state = 'unpublished', posts = [],
   </main>`, profile ? 'share' : '', 'public-page');
 }
 
-export function renderEditor(locale) {
+export function renderEditor(locale: Locale) {
   const t = copy[locale];
   return document(locale, t.admin, `<main class="editor-shell">
     <header class="editor-header"><h1>${t.admin}</h1></header>
