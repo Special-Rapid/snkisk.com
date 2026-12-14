@@ -8,23 +8,50 @@ import { join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import ts from 'typescript';
-import { policy, rules } from './type-safety.mjs';
+import { policy, rules } from './type-safety.mts';
+
+interface Finding { file: string; rule: string; line: number }
+interface Diagnostic { file: string; code: number; project?: string; line?: number }
+interface Project { file: string; flags: Record<string, boolean>; roots: number; noCheck: boolean; disabled: string[] }
+interface Measurement {
+  configs: Project[];
+  uncovered: string[];
+  totals: Record<string, number>;
+  ruleCounts: Record<string, number>;
+}
+interface Options { base?: string | undefined; lint?: boolean; strict?: boolean; limits?: unknown }
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+function array(value: unknown): value is unknown[] { return Array.isArray(value); }
+function strings(value: unknown): value is string[] {
+  return array(value) && value.every(item => typeof item === 'string');
+}
+function floorData(value: unknown) {
+  if (!record(value)) throw new Error('Missing limits');
+  const {schema, projects, uncovered, maximum, rules, groups, deno} = value;
+  if (schema !== 1 || !record(projects) || !Object.keys(projects).length || !record(maximum) ||
+      !strings(uncovered) || !uncovered.every(typeFile) ||
+      (rules !== undefined && !record(rules)) || (groups !== undefined && !record(groups)) ||
+      (deno !== undefined && typeof deno !== 'boolean')) throw new Error('Invalid project floor');
+  return {schema, projects, uncovered, maximum, rules, groups, deno};
+}
 
 const controls = ['strict', 'noUncheckedIndexedAccess', 'exactOptionalPropertyTypes', 'noImplicitReturns',
   'noFallthroughCasesInSwitch', 'noImplicitOverride', 'noPropertyAccessFromIndexSignature'];
 const strictOptions = ['noImplicitAny', 'strictNullChecks', 'strictFunctionTypes', 'strictBindCallApply',
   'strictPropertyInitialization', 'noImplicitThis', 'useUnknownInCatchVariables', 'strictBuiltinIteratorReturn'];
-const git = (cwd, ...args) => execFileSync('git', ['--literal-pathspecs', ...args], {
+const git = (cwd: string, ...args: string[]) => execFileSync('git', ['--literal-pathspecs', ...args], {
   cwd, encoding: 'utf8', maxBuffer: 64 * 1024 ** 2,
 });
-const tracked = root => git(root, 'ls-files', '-z').split('\0').filter(Boolean);
-const typeFile = name => /\.(?:[cm]?ts|tsx)$/.test(name);
-const projectFile = name => /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(name) && !/(?:^|\/)tsconfig\.base\.json$/.test(name);
-const declaration = name => /\.d\.[cm]?ts$/.test(name);
-const typeTest = name => /(?:^|\/)(?:tests?|__tests__|type-tests)\/|\.(?:test|spec|types)\.[cm]?tsx?$/.test(name);
+const tracked = (root: string) => git(root, 'ls-files', '-z').split('\0').filter(Boolean);
+const typeFile = (name: string) => /\.(?:[cm]?ts|tsx)$/.test(name);
+const projectFile = (name: string) => /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(name) && !/(?:^|\/)tsconfig\.base\.json$/.test(name);
+const declaration = (name: string) => /\.d\.[cm]?ts$/.test(name);
+const typeTest = (name: string) => /(?:^|\/)(?:tests?|__tests__|type-tests)\/|\.(?:test|spec|types)\.[cm]?tsx?$/.test(name);
 
-export function changedRanges(diff) {
-  const ranges = [];
+export function changedRanges(diff: string) {
+  const ranges: [number, number][] = [];
   for (const line of diff.split('\n')) {
     const match = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (match && match[2] !== '0') ranges.push([Number(match[1]), Number(match[1]) + Number(match[2] ?? 1) - 1]);
@@ -32,7 +59,7 @@ export function changedRanges(diff) {
   return ranges;
 }
 
-function describe(node) {
+function describe(node: ts.Node) {
   if (node.kind === ts.SyntaxKind.AnyKeyword) return 'any';
   if (ts.isNonNullExpression(node)) return 'nonNull';
   if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
@@ -42,14 +69,15 @@ function describe(node) {
     if (ts.isTypeReferenceNode(node.type) && ts.isIdentifier(node.type.typeName) && node.type.typeName.text === 'const') return;
     return 'assertion';
   }
+  return undefined;
 }
 
-function sourceFacts(file, contents, report) {
+function sourceFacts(file: string, contents: string, report: (kind: string, line: number, end?: number) => void) {
   const source = ts.createSourceFile(file, contents, ts.ScriptTarget.Latest, true);
   const counts = { any: 0, nonNull: 0, assertion: 0, doubleAssertion: 0, suppression: 0 };
-  const at = pos => source.getLineAndCharacterOfPosition(pos).line + 1;
-  const seen = new Set();
-  function comments(pos, trailing) {
+  const at = (pos: number) => source.getLineAndCharacterOfPosition(pos).line + 1;
+  const seen = new Set<number>();
+  function comments(pos: number, trailing: boolean) {
     const ranges = trailing ? ts.getTrailingCommentRanges(contents,pos) : ts.getLeadingCommentRanges(contents,pos);
     for (const c of ranges ?? []) {
       if (seen.has(c.pos)) continue;
@@ -60,7 +88,7 @@ function sourceFacts(file, contents, report) {
       }
     }
   }
-  function visit(node) {
+  function visit(node: ts.Node) {
     const kind = describe(node);
     if (kind) {
       counts[kind]++;
@@ -76,20 +104,17 @@ function sourceFacts(file, contents, report) {
 
 // A checked-in floor prevents removing a project, turning off a check or excluding
 // an unchanged file. The owner reviews changes to the floor alongside the code.
-export function enforce(result, floor, {checkForNew = true} = {}) {
-  if (!floor || floor.schema !== 1 || !Array.isArray(floor.uncovered) ||
-      !floor.uncovered.every(name => typeof name === 'string' && typeFile(name)) ||
-      !floor.projects || typeof floor.projects !== 'object' || !Object.keys(floor.projects).length)
-    throw new Error('Invalid project floor');
-  const failures = [];
-  const fail = (file, rule) => failures.push({file, rule, line:1});
+export function enforce(result: Measurement, raw: unknown, {checkForNew = true} = {}) {
+  const floor = floorData(raw);
+  const failures: Finding[] = [];
+  const fail = (file: string, rule: string) => failures.push({file, rule, line:1});
   if (checkForNew) {
     for (const config of result.configs)
       if (config.roots && !Object.hasOwn(floor.projects,config.file)) fail(config.file,'unregistered-project');
   }
   for (const file of result.uncovered) if (!floor.uncovered.includes(file)) fail(file, 'coverage-regression');
   for (const [file, keys] of Object.entries(floor.projects)) {
-    if (!projectFile(file) || !Array.isArray(keys) || !keys.includes('strict') || !keys.every(k => controls.includes(k)))
+    if (!projectFile(file) || !strings(keys) || !keys.includes('strict') || !keys.every(k => controls.includes(k)))
       throw new Error('Invalid compiler option floor');
     const config = result.configs.find(c => c.file === file);
     if (!config || !config.roots) fail(file, 'project-removed');
@@ -97,13 +122,13 @@ export function enforce(result, floor, {checkForNew = true} = {}) {
   }
   for (const key of ['any','doubleAssertion','nonNull','suppression']) {
     const ceiling = floor.maximum?.[key];
-    if (!Number.isSafeInteger(ceiling) || ceiling < 0) throw new Error('Invalid metric limit');
-    if (result.totals[key] > ceiling) fail('.github/quality/limits.json', 'increase-' + key);
+    if (typeof ceiling !== 'number' || !Number.isSafeInteger(ceiling) || ceiling < 0) throw new Error('Invalid metric limit');
+    if ((result.totals[key] ?? 0) > ceiling) fail('.github/quality/limits.json', 'increase-' + key);
   }
   if (floor.rules) {
     for (const key of Object.keys(rules)) {
       const ceiling = floor.rules[key];
-      if (!Number.isSafeInteger(ceiling) || ceiling < 0) throw new Error('Invalid rule limit');
+      if (typeof ceiling !== 'number' || !Number.isSafeInteger(ceiling) || ceiling < 0) throw new Error('Invalid rule limit');
       if ((result.ruleCounts[key] ?? 0) > ceiling) fail('.github/quality/limits.json', 'increase-' + key);
     }
   }
@@ -112,13 +137,13 @@ export function enforce(result, floor, {checkForNew = true} = {}) {
 
 // Classic scripts sharing a page have a common global scope. Different pages
 // may intentionally use the same global names for unrelated controls.
-function programs(root, config, groups) {
+function programs(root: string, config: ts.ParsedCommandLine, groups: unknown) {
   if (groups === undefined) return [config];
-  if (!Array.isArray(groups) || !groups.length || groups.length > 50 ||
+  if (!array(groups) || !groups.length || groups.length > 50 ||
       config.options.module !== ts.ModuleKind.None) throw new Error('Expected classic script groups');
   const names = new Set(config.fileNames);
   const grouped = groups.map(group => {
-    if (!Array.isArray(group) || !group.length) throw new Error('Empty script group');
+    if (!strings(group) || !group.length) throw new Error('Empty script group');
     const fileNames = group.map(file => {
       if (typeof file !== 'string' || !typeFile(file) || !names.delete(join(root,file)))
         throw new Error('Unknown or duplicate script');
@@ -130,7 +155,8 @@ function programs(root, config, groups) {
   return grouped;
 }
 
-export async function inspect(target, { base, lint = true, strict = false, limits } = {}) {
+export async function inspect(target: string, { base, lint = true, strict = false, limits: raw }: Options = {}) {
+  const limits = raw === undefined ? undefined : floorData(raw);
   const root = realpathSync(target);
   if (realpathSync(git(root,'rev-parse','--show-toplevel').trim()) !== root) throw new Error('Use the repository root');
   const head = git(root, 'rev-parse', 'HEAD').trim();
@@ -149,7 +175,7 @@ export async function inspect(target, { base, lint = true, strict = false, limit
         resolved.split(sep).join('/') !== file)
       throw new Error('Invalid tracked path');
   }
-  const changed = new Map();
+  const changed = new Map<string, [number, number][]>();
   if (base) {
     const names = git(root,'diff','--no-renames','--name-only','-z',base,'--').split('\0');
     for (const file of names.filter(typeFile)) {
@@ -157,25 +183,28 @@ export async function inspect(target, { base, lint = true, strict = false, limit
       changed.set(file, changedRanges(diff));
     }
   }
-  const intersects = (file, line, end) => strict || (changed.get(file) ?? []).some(([a,b]) => a <= end && line <= b);
-  const facts = {};
-  const findings = [];
+  const intersects = (file: string, line: number, end: number) => strict || (changed.get(file) ?? []).some(([a,b]) => a <= end && line <= b);
+  const facts: Record<string, ReturnType<typeof sourceFacts>> = {};
+  const findings: Finding[] = [];
+  for (const file of paths) {
+    if (/\.(?:[cm]?js|jsx)$/i.test(file)) findings.push({file, rule:'javascript-source', line:1});
+  }
   for (const file of files) {
     facts[file] = sourceFacts(file, readFileSync(join(root,file),'utf8'), (rule,line,end=line) => {
       if (intersects(file,line,end)) findings.push({file,rule,line});
     });
   }
-  const configs = [];
+  const configs: Project[] = [];
   const pending = new Set(files);
-  const checked = new Set();
+  const checked = new Set<string>();
   let identifiers = 0, typed = 0;
-  const errors = [];
-  const ruleCounts = {};
+  const errors: Diagnostic[] = [];
+  const ruleCounts: Record<string, number> = {};
   const policyFile = join(root,'.github/quality/limits.json');
   const groups = limits?.groups ?? ((base || strict) && existsSync(policyFile)
-    ? JSON.parse(readFileSync(policyFile,'utf8')).groups : undefined);
-  const deferred = new Map();
-  const supplemental = [];
+    ? floorData(JSON.parse(readFileSync(policyFile,'utf8'))).groups : undefined);
+  const deferred = new Map<string, ts.ParsedCommandLine>();
+  const supplemental: string[] = [];
   for (const file of projects) {
     const config = ts.getParsedCommandLineOfConfigFile(join(root,file), {}, {
       ...ts.sys, onUnRecoverableConfigFileDiagnostic: d => errors.push({file,code:d.code}),
@@ -188,7 +217,7 @@ export async function inspect(target, { base, lint = true, strict = false, limit
     configs.push({file,flags,roots:config.fileNames.length,noCheck:options.noCheck === true,disabled});
     if ((base || strict || limits) && config.fileNames.length) {
       if (options.noCheck) findings.push({file,rule:'noCheck',line:1});
-      if (!flags.strict) findings.push({file,rule:'strict-required',line:1});
+      if (!flags['strict']) findings.push({file,rule:'strict-required',line:1});
       for (const key of disabled) findings.push({file,rule:'disabled-' + key,line:1});
     }
     if (!config.fileNames.length || options.noCheck) continue;
@@ -198,11 +227,11 @@ export async function inspect(target, { base, lint = true, strict = false, limit
   // Some projects must ignore ambient library conflicts. Recheck the repository's
   // own declarations with library checks enabled and request diagnostics for those
   // files alone. Do this last so a normal, stricter project always wins.
-  async function checkProgram(config, supplement, project) {
+  async function checkProgram(config: ts.ParsedCommandLine, supplement: boolean, project: string) {
     const options = supplement ? {...config.options, skipLibCheck:false} : config.options;
-    const program = ts.createProgram({rootNames:config.fileNames,options,projectReferences:config.projectReferences});
+    const program = ts.createProgram({rootNames:config.fileNames,options,...(config.projectReferences ? {projectReferences:config.projectReferences} : {})});
     const checker = program.getTypeChecker();
-    const subset = [];
+    const subset: string[] = [];
     for (const source of program.getSourceFiles()) {
       const name = relative(root, source.fileName).split(sep).join('/');
       if (!Object.hasOwn(facts,name)) continue;
@@ -224,7 +253,7 @@ export async function inspect(target, { base, lint = true, strict = false, limit
       pending.delete(name);
       checked.add(name);
       subset.push(name);
-      const visit = node => {
+      const visit = (node: ts.Node) => {
         if (ts.isIdentifier(node)) {
           identifiers++;
           if (!(checker.getTypeAtLocation(node).flags & ts.TypeFlags.Any)) typed++;
@@ -250,10 +279,13 @@ export async function inspect(target, { base, lint = true, strict = false, limit
     }
   }
   if (strict || base || limits) {
-    for (const [file,config] of deferred) if (pending.has(file))
-      await checkProgram(config,true,relative(root,config.options.configFilePath));
+    for (const [file,config] of deferred) if (pending.has(file)) {
+      const path = config.options['configFilePath'];
+      if (typeof path !== 'string') throw new Error('Missing declaration project');
+      await checkProgram(config,true,relative(root,path));
+    }
   }
-  const deno = [];
+  const deno: string[] = [];
   if (limits?.deno === true) {
     const dir = 'supabase/functions';
     const targets = files.filter(file => file.startsWith(dir + '/'));
@@ -265,7 +297,7 @@ export async function inspect(target, { base, lint = true, strict = false, limit
   for (const file of pending) {
     if (deno.includes(file)) {
       const source = ts.createSourceFile(file,readFileSync(join(root,file),'utf8'),ts.ScriptTarget.Latest,true);
-      function visit(node) {
+      function visit(node: ts.Node) {
         if (ts.isNonNullExpression(node)) {
           const line = source.getLineAndCharacterOfPosition(node.end - 1).line + 1;
           if (intersects(file,line,line)) findings.push({file,rule:'nonNull',line});
@@ -277,7 +309,7 @@ export async function inspect(target, { base, lint = true, strict = false, limit
     }
     if (strict || (changed.get(file)?.length ?? 0) > 0) findings.push({file,rule:'outside-project',line:1});
   }
-  const totals = {};
+  const totals: Record<string, number> = {};
   for (const metrics of Object.values(facts)) for (const [key,count] of Object.entries(metrics))
     totals[key] = (totals[key] ?? 0) + count;
   const result = {schema:1, head, base:base ?? null, typescript:ts.version, lint, mode:strict?'all':base?'diff':'inventory',
@@ -287,7 +319,7 @@ export async function inspect(target, { base, lint = true, strict = false, limit
     findings.push(...enforce(result, limits));
     const path = '.github/quality/limits.json';
     if (base && git(root,'ls-tree','-z',base,'--',path)) {
-      const previous = JSON.parse(git(root,'show',base + ':' + path));
+      const previous = floorData(JSON.parse(git(root,'show',base + ':' + path)));
       if (previous.deno === true && limits.deno !== true) findings.push({file:path,rule:'deno-removed',line:1});
       for (const finding of enforce(result,previous,{checkForNew:false})) {
         if (!findings.some(f => f.file === finding.file && f.rule === finding.rule)) findings.push(finding);
@@ -300,9 +332,9 @@ export async function inspect(target, { base, lint = true, strict = false, limit
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const [root, mode, base] = args;
-  if (!root || !['inventory','diff','all','ci'].includes(mode) || (['diff','ci'].includes(mode) ? args.length !== 3 : args.length !== 2))
-    throw new Error('Usage: node guard.mjs ROOT inventory|all|diff|ci [BASE_SHA]');
-  const limits = mode === 'ci' ? JSON.parse(readFileSync(join(root,'.github/quality/limits.json'),'utf8')) : undefined;
+  if (!root || !mode || !['inventory','diff','all','ci'].includes(mode) || (['diff','ci'].includes(mode) ? args.length !== 3 : args.length !== 2))
+    throw new Error('Usage: node guard.mts ROOT inventory|all|diff|ci [BASE_SHA]');
+  const limits: unknown = mode === 'ci' ? JSON.parse(readFileSync(join(root,'.github/quality/limits.json'),'utf8')) : undefined;
   if (mode === 'ci' && !limits) throw new Error('Missing limits');
   const result = await inspect(root, {base, strict:mode==='all', limits});
   process.stdout.write(JSON.stringify(result,null,2) + '\n');

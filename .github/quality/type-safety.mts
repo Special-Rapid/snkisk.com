@@ -1,7 +1,9 @@
+import type { Linter } from 'eslint';
+import type ts from 'typescript';
 // The application compiler remains authoritative. This parser is pinned and isolated.
 import tseslint from 'typescript-eslint';
 
-export const rules = {
+export const rules: Linter.RulesRecord = {
   '@typescript-eslint/no-explicit-any': 'error',
   '@typescript-eslint/no-unsafe-assignment': 'error',
   '@typescript-eslint/no-unsafe-return': 'error',
@@ -16,7 +18,7 @@ export const rules = {
   }],
 };
 
-export function policy(root, parserOptions) {
+export function policy(root: string, parserOptions: { programs: ts.Program[] }): Linter.Config {
   return {
     files: ['**/*.{ts,tsx,mts,cts}'],
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' },

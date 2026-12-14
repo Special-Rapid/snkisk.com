@@ -5,11 +5,15 @@ The application TypeScript build, a compile-only contract and a separate typed E
 ```sh
 npm ci --prefix .github/quality --ignore-scripts --no-audit --no-fund
 bash .github/quality/typecheck.sh
-node .github/quality/type-test.mjs
-node .github/quality/guard.mjs . ci "$(git merge-base HEAD origin/main)"
+node .github/quality/type-test.mts
+node .github/quality/guard.mts . ci "$(git merge-base HEAD origin/main)"
 ```
 
-The shell script uses a clean CI checkout and reinstalls the application dependencies. Read it before local use. For uncommitted changes, include new TypeScript paths in the index. Run `node .github/quality/guard.mjs . inventory` for measurements alone or replace `inventory` with `all` to report historical findings as failures.
+The analyzer checks its own TypeScript sources with the compiler installed next to this README. Run `.github/quality/node_modules/.bin/tsc -p .github/quality/tsconfig.json` to check the tools independently. Node strips erasable syntax at runtime. Keep analyzer dependencies and their declarations in this package.
+
+CI rejects tracked JavaScript sources with the extensions `.js`, `.cjs`, `.mjs` or `.jsx` regardless of case. Generated browser modules belong in the build output. The profile editor and public page retain their existing URLs.
+
+The shell script uses a clean CI checkout and reinstalls the application dependencies. Read it before local use. For uncommitted changes, include new TypeScript paths in the index. Run `node .github/quality/guard.mts . inventory` for measurements alone or replace `inventory` with `all` to report historical findings as failures.
 
 The positive assignment in `contract.json` must compile. Only the negative assignment can produce TS2322. The test uses the named application's project and the isolated analyzer compiler. Project typechecking still runs separately.
 

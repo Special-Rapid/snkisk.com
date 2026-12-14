@@ -66,7 +66,7 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
       - name: Type tests
         id: contracts
-        run: node .github/quality/type-test.mjs
+        run: node .github/quality/type-test.mts
       - name: Typed lint and coverage
         id: lint
         env:
@@ -78,7 +78,7 @@ jobs:
           # Keep the remaining JavaScript inventory from growing during migration.
           git diff --exit-code --name-only --no-renames --diff-filter=A "$BASE" "$HEAD_SHA" -- \
             ':(icase)*.js' ':(icase)*.mjs' ':(icase)*.cjs' ':(icase)*.jsx'
-          node --max-old-space-size=4096 .github/quality/guard.mjs . ci "$BASE" > "$RUNNER_TEMP/type-safety.json"
+          node --max-old-space-size=4096 .github/quality/guard.mts . ci "$BASE" > "$RUNNER_TEMP/type-safety.json"
       - name: Summarize checks
         if: success() || failure()
         env:
@@ -87,7 +87,7 @@ jobs:
           LINT_RESULT: ${{ steps.lint.outcome }}
           EXPECTED_HEAD: ${{ steps.pin.outputs.head }}
           EXPECTED_BASE: ${{ steps.pin.outputs.base }}
-        run: node .github/quality/summary.mjs
+        run: node .github/quality/summary.mts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: (success() || failure()) && steps.lint.outcome != 'skipped'
         with:
