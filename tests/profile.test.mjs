@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeProfile, profileURL } from '../shared/profile/model.mts';
-import { onProfile } from '../server/profile/handler.mjs';
+import { onProfile } from '../server/profile/handler.mts';
 import { profileFixture } from './support/profile-fixture.mjs';
 
 test('profile publication is explicit, ordered, private until saved, and revision-checked', async (t) => {
@@ -68,9 +68,9 @@ test('profile validation keeps only accepted field values and normalized HTTPS U
 });
 
 import { runDaily } from '../workers/profile-digest/index.mts';
-import { assignment, record, totals } from '../server/profile/experiment.mjs';
-import { automaticPosts, digestPosts, notePosts } from '../server/profile/feeds.mjs';
-import { publishSnapshot, readSnapshot } from '../server/profile/storage.mjs';
+import { assignment, record, totals } from '../server/profile/experiment.mts';
+import { automaticPosts, digestPosts, notePosts } from '../server/profile/feeds.mts';
+import { publishSnapshot, readSnapshot } from '../server/profile/storage.mts';
 import { timeline } from '../shared/profile/timeline.mts';
 import { copy } from '../shared/profile/copy.mts';
 
@@ -357,4 +357,63 @@ test('invalid write counts fail closed at reservation and publication', async ()
       assert.equal(requests, stage === 'reserve' ? 0 : 3);
     }
   }
+});
+
+test('corrupt non-null documents block reads and updates without looking unpublished', async t => {
+  const { env, assertion, close } = await profileFixture(t.mock);
+  t.after(close);
+  const db = env.PROFILE_DB;
+  const update = document => db.prepare('UPDATE personal_profile SET revision=1, document=? WHERE id=1').bind(document).run();
+  await update('{"name":42}');
+  const get = (suffix, init) => onProfile({ request: new Request(profileURL + suffix, init), env });
+  const headers = { Origin: new URL(profileURL).origin, 'Cf-Access-Jwt-Assertion': assertion, 'Content-Type': 'application/json' };
+  assert.equal((await get('')).status, 503);
+  assert.equal((await get('/admin/api', { headers })).status, 503);
+  assert.equal((await get('/admin/api', { method: 'PUT', headers, body: JSON.stringify({ revision: 1, profile: base }) })).status, 503);
+  assert.equal((await db.prepare('SELECT document FROM personal_profile WHERE id=1').first()).document, '{"name":42}');
+  await update(JSON.stringify({ ...base, extra: 'keep' }));
+  assert.equal(await publishSnapshot(db, 0, base), null);
+  await update(JSON.stringify(base));
+  assert.equal(await publishSnapshot(db, 0, base), 1);
+});
+
+test('a malformed digest does not hide other valid days or reach either timeline layout', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  const db = env.PROFILE_DB;
+  const repo = { repo: 'Special-Rapid/demo', detail: 'Ready', url: 'https://github.com/Special-Rapid/demo/issues/1' };
+  for (const [i, entry] of [repo, null, { ...repo, detail: 123 }, { ...repo, repo: 'wrong' }, { ...repo, url: 'https://example.org/' }].entries()) {
+    await db.prepare("INSERT INTO profile_digests VALUES(?, 'fixture', 1, ?)").bind('2026-12-0' + (i + 1),
+      JSON.stringify({ title: 'Valid day', summary: 'Details', repos: [entry] })).run();
+  }
+  const posts = await digestPosts(db, base.links);
+  assert.equal(posts.length, 1);
+  for (const variant of ['A', 'B']) assert.match(timeline(posts, copy.en, variant), /Valid day/);
+});
+
+test('saved dot segments cannot opt in to external feeds during rendering', async t => {
+  const { env, close } = await profileFixture(t.mock);
+  t.after(close);
+  const links = ['https://note.com/x/../sinkaisoku_', 'https://github.com/x/../Special-Rapid'].map(url => ({ ...account, url }));
+  await publishSnapshot(env.PROFILE_DB, 0, { ...base, links });
+  const saved = (await readSnapshot(env.PROFILE_DB)).profile;
+  assert.deepEqual(saved.links, links);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; throw new Error('unexpected feed'); });
+  assert.equal((await onProfile({ request: new Request(profileURL), env })).status, 200);
+  assert.equal(calls, 0);
+  assert.deepEqual(await digestPosts({ prepare() { throw new Error('unexpected query'); } }, saved.links), []);
+});
+
+test('invalid success flags never confirm D1 reads or writes', async () => {
+  const { changes, rows } = await import('../server/profile/bindings.mts');
+  for (const success of [false, 'false', 0, null]) {
+    assert.throws(() => changes({ success, meta: { changes: 1 } }));
+    assert.throws(() => rows({ success, results: [] }));
+  }
+});
+
+test('an out-of-range Japan timestamp only drops the affected item', () => {
+  const item = time => '<item><title>News</title><pubDate>' + time + '</pubDate><link>https://note.com/sinkaisoku_/n/n123</link></item>';
+  assert.equal(notePosts(item('+275760-09-13T00:00:00.000Z') + item('2026-12-01T00:00:00Z')).length, 1);
 });

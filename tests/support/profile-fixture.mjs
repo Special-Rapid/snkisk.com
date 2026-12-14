@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { onProfile } from '../../server/profile/handler.mjs';
+import { onProfile } from '../../server/profile/handler.mts';
 
 const audience = 'fixture-profile';
 const migration = await readFile(new URL('../../migrations/profile/0001_profile.sql', import.meta.url), 'utf8');

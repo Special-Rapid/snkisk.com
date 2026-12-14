@@ -14,7 +14,8 @@
     "noPropertyAccessFromIndexSignature": true,
     "lib": [
       "ES2022",
-      "DOM", "DOM.Iterable"
+      "DOM",
+      "DOM.Iterable"
     ],
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true
@@ -24,6 +25,15 @@
     "shared/profile/copy.mts",
     "shared/profile/share.mts",
     "shared/profile/timeline.mts",
-    "workers/profile-digest/index.mts"
+    "workers/profile-digest/index.mts",
+    "functions/profile/index.ts",
+    "functions/profile/[[path]].ts",
+    "server/profile/auth.mts",
+    "server/profile/experiment.mts",
+    "server/profile/feeds.mts",
+    "server/profile/handler.mts",
+    "server/profile/storage.mts",
+    "server/profile/view.mts",
+    "server/profile/bindings.mts"
   ]
 }

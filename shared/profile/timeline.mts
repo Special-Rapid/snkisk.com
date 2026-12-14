@@ -1,8 +1,8 @@
 import type { ProfilePost } from './model.mts';
 import type { copy } from './copy.mts';
 
-interface Repository { repo: string; detail: string; url: string }
-type Post = ProfilePost & { repos?: Repository[] };
+export interface Repository { repo: string; detail: string; url: string }
+export type Post = ProfilePost & { repos?: Repository[] };
 
 const escape = (text: unknown) => String(text).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
