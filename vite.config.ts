@@ -13,9 +13,6 @@ const publishedFiles = [
   'profile-assets/github.svg',
   'profile-assets/activity.svg',
   'profile-assets/arrow-up-right.svg',
-  'profile-assets/timeline.mjs',
-  'profile-assets/copy.mjs',
-  'profile-assets/share.mjs',
   'profile-assets/admin.mjs',
   'llms.txt',
   'media/sources.json',
@@ -23,12 +20,13 @@ const publishedFiles = [
   'sitemap.xml',
 ];
 
-const modelURL = 'profile-assets/model.mjs';
+const modules = new Map(['model', 'copy', 'share', 'timeline'].map(name =>
+  ['profile-assets/' + name + '.mjs', 'shared/profile/' + name + '.mts'] as const));
 
-async function compileModel(root: string) {
-  const file = resolve(root, 'shared/profile/model.mts');
-  if (!lstatSync(file).isFile() || realpathSync(file) !== resolve(realpathSync(root), 'shared/profile/model.mts')) {
-    throw new Error('Profile model must be a regular project file.');
+async function compileProfile(root: string, source: string) {
+  const file = resolve(root, source);
+  if (!lstatSync(file).isFile() || realpathSync(file) !== resolve(realpathSync(root), source)) {
+    throw new Error('Profile module must be a regular project file.');
   }
   const { code } = await transformWithEsbuild(readFileSync(file, 'utf8'), file, {
     loader: 'ts', format: 'esm', target: 'es2022', sourcemap: false,
@@ -44,8 +42,10 @@ export default defineConfig({
     name: 'profile-model',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (request.url?.split('?')[0] !== '/' + modelURL) return next();
-        compileModel(server.config.root).then((code) => {
+        const path = request.url?.split('?')[0];
+        const source = path?.startsWith('/') && modules.get(path.slice(1));
+        if (!source) return next();
+        compileProfile(server.config.root, source).then((code) => {
           response.setHeader('Content-Type', 'text/javascript; charset=utf-8');
           response.end(code);
         }, next);
@@ -58,7 +58,9 @@ export default defineConfig({
       projectRoot = config.root;
     },
     async generateBundle() {
-      this.emitFile({ type: 'asset', fileName: modelURL, source: await compileModel(projectRoot) });
+      for (const [fileName, source] of modules) {
+        this.emitFile({ type: 'asset', fileName, source: await compileProfile(projectRoot, source) });
+      }
       const publicDirectory = resolve(projectRoot, 'public');
       const publicRoot = resolve(realpathSync(projectRoot), 'public');
       if (!lstatSync(publicDirectory).isDirectory() || realpathSync(publicDirectory) !== publicRoot) {

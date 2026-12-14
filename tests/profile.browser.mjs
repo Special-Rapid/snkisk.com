@@ -375,3 +375,40 @@ test('fixed digest layouts preserve repository links and do not count disclosure
   assert.equal(await links.count(), 3);
   assert.deepEqual(requests, []);
 });
+
+test('copy by keyboard reports success and denial without duplicating pending writes', async t => {
+  const fixture = await profileBrowserFixture(t.mock);
+  t.after(() => fixture.close());
+  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  t.after(() => browser.close());
+  const profile = normalizeProfile({ name: 'Example', bio: '', image: '', links: [], posts: [] });
+  await fixture.env.PROFILE_DB.prepare('UPDATE personal_profile SET document=? WHERE id=1').bind(JSON.stringify(profile)).run();
+  for (const [locale, success, failure] of [
+    ['ja-JP', 'URLをコピーしました', 'URLを選択してコピーしてください'],
+    ['en-US', 'URL copied', 'Select and copy the URL'],
+  ]) {
+    const page = await browser.newPage({ locale });
+    await page.addInitScript(() => {
+      window.writes = [];
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        writeText(value) {
+          window.writes.push(value);
+          return new Promise((resolve, reject) => { window.finish = ok => ok ? resolve() : reject(new Error('denied')); });
+        },
+      } });
+    });
+    await page.goto(fixture.origin + '/profile');
+    await page.locator('.share summary').press('Enter');
+    const button = page.locator('#copy-url');
+    for (const ok of [true, false]) {
+      await button.press('Enter');
+      await button.press('Enter');
+      assert.equal(await button.getAttribute('aria-busy'), 'true');
+      assert.deepEqual(await page.evaluate(() => window.writes), ok ? [profileURL] : [profileURL, profileURL]);
+      await page.evaluate(value => window.finish(value), ok);
+      await page.locator('#copy-url:not([aria-busy])').waitFor();
+      assert.equal(await page.locator('#copy-status').textContent(), ok ? success : failure);
+    }
+    await page.close();
+  }
+});

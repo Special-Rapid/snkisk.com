@@ -1,6 +1,6 @@
-import { timeline } from '../../public/profile-assets/timeline.mjs';
+import { timeline } from '../../shared/profile/timeline.mts';
 import qrcode from 'qrcode-generator';
-import { copy } from '../../public/profile-assets/copy.mjs';
+import { copy } from '../../shared/profile/copy.mts';
 import { limits, profileURL } from '../../shared/profile/model.mts';
 
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

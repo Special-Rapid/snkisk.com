@@ -1,6 +1,6 @@
 export const copy = {
   ja: {
-    locale: 'ja-JP', filter: '投稿元', recent: '最近の投稿', notice: 'お知らせ', all: 'すべて', ai: 'AI要約', projects: '掲載リポジトリ', moreRepos: n => 'ほか' + n + '件',
+    locale: 'ja-JP', filter: '投稿元', recent: '最近の投稿', notice: 'お知らせ', all: 'すべて', ai: 'AI要約', projects: '掲載リポジトリ', moreRepos: (n: number) => 'ほか' + n + '件',
     addNotice: 'お知らせを追加', addPost: '投稿を追加', post: '投稿', source: 'サービス名', title: '見出し',
     summary: '本文（任意）', date: '掲載日時（日本時間）', cover: '画像URL（任意）', destination: '投稿URL',
     optionalUrl: '関連URL（任意）', timelineSwitch: '最近の投稿を表示',
@@ -38,7 +38,7 @@ export const copy = {
     latest: '変更を破棄して最新を読み込む', limit: 'リンクは30件まで追加できます',
   },
   en: {
-    locale: 'en-US', filter: 'Source', recent: 'Recent posts', notice: 'Announcement', all: 'All', ai: 'AI summary', projects: 'Featured repositories', moreRepos: n => n + ' more',
+    locale: 'en-US', filter: 'Source', recent: 'Recent posts', notice: 'Announcement', all: 'All', ai: 'AI summary', projects: 'Featured repositories', moreRepos: (n: number) => n + ' more',
     addNotice: 'Add announcement', addPost: 'Add post', post: 'Post', source: 'Service name', title: 'Headline',
     summary: 'Body (optional)', date: 'Post date and time (JST)', cover: 'Cover URL (optional)', destination: 'Post URL',
     optionalUrl: 'Related URL (optional)', timelineSwitch: 'Show recent posts',
@@ -77,7 +77,7 @@ export const copy = {
   },
 };
 
-export function resolveLocale(language) {
+export function resolveLocale(language?: string | null) {
   const base = language?.toLowerCase().split('-')[0];
   return base === 'en' ? 'en' : 'ja';
 }
