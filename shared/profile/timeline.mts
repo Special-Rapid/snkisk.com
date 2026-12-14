@@ -1,4 +1,10 @@
-const escape = text => String(text).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+import type { ProfilePost } from './model.mts';
+import type { copy } from './copy.mts';
+
+interface Repository { repo: string; detail: string; url: string }
+type Post = ProfilePost & { repos?: Repository[] };
+
+const escape = (text: unknown) => String(text).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 const sourceIcons = new Map([
   ['note', '<path d="M6 2h9l5 5v15H4V2zm9 0v6h5"/>'],
@@ -7,12 +13,12 @@ const sourceIcons = new Map([
   ['facebook', '<path d="M14 22V13h3l.5-4H14V7q0-2 2-2h2V2h-3q-5 0-5 5v2H7v4h3v9"/>'],
 ]);
 
-function sourceIcon(source) {
+function sourceIcon(source: string) {
   const icon = sourceIcons.get(source.toLowerCase());
   return icon ? `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${icon}</svg>` : '';
 }
 
-function repositoryLabel({ repo, detail }) {
+function repositoryLabel({ repo, detail }: Repository) {
   const name = repo.replace(/^Special-Rapid\//i, '');
   for (const prefix of [repo, name]) {
     if (!detail.startsWith(prefix)) continue;
@@ -22,28 +28,29 @@ function repositoryLabel({ repo, detail }) {
   return [name, detail];
 }
 
-export function timeline(posts, t, variant = 'A', preview = false) {
+export function timeline(posts: readonly Post[], t: typeof copy[keyof typeof copy], variant: 'A' | 'B' = 'A', preview = false) {
   if (!posts.length) return '';
-  const name = source => source === 'notice' ? t.notice : source;
+  const name = (source: string) => source === 'notice' ? t.notice : source;
   const sources = [...new Set(posts.map(item => item.source))].sort((a,b) => a.localeCompare(b, t.locale));
-  const days = new Map();
+  const days = new Map<string, Post[]>();
   for (const post of [...posts].sort((a,b) => b.date.localeCompare(a.date))) {
     const day = post.date.slice(0,10);
-    if (!days.has(day)) days.set(day, []);
-    days.get(day).push(post);
+    const group = days.get(day) ?? [];
+    group.push(post);
+    days.set(day, group);
   }
-  const link = (url, content) => !url || preview ? `<div class="post-body">${content}</div>` :
+  const link = (url: string, content: string) => !url || preview ? `<div class="post-body">${content}</div>` :
     `<a class="post-body" href="${escape(url)}" target="_blank" rel="noopener noreferrer" title="${escape(t.newTab)}">${content}<span class="outgoing-icon" aria-hidden="true"></span></a>`;
-  function article(post) {
-    const digest = Boolean(post.repos);
+  function article(post: Post) {
+    const digest = post.repos;
     const expanded = digest && variant === 'B';
     const media = expanded ? '' : digest ? '<div class="activity-art" aria-hidden="true"></div>'
       : post.image ? `<img src="${escape(post.image)}" alt="" loading="lazy">` : '';
     const text = `<div class="post-copy"><div class="byline"><strong>${sourceIcon(post.source)}${escape(name(post.source))}</strong>
       <time datetime="${post.date}:00+09:00">${post.date.slice(11)}</time>${digest ? `<small>${t.ai}</small>` : ''}</div>
       <h4>${escape(post.title)}</h4>${post.summary ? `<p>${escape(post.summary)}</p>` : ''}
-      ${digest && !expanded ? `<small>${t.projects} ${post.repos.length}</small>` : ''}</div>`;
-    const rows = expanded ? post.repos.map(repo => {
+      ${digest && !expanded ? `<small>${t.projects} ${digest.length}</small>` : ''}</div>`;
+    const rows = expanded ? digest.map(repo => {
       const [label, detail] = repositoryLabel(repo);
       return link(repo.url, `<strong>${escape(label)}</strong><span>${escape(detail)}</span>`);
     }) : [];

@@ -71,8 +71,8 @@ import { runDaily } from '../workers/profile-digest/index.mts';
 import { assignment, record, totals } from '../server/profile/experiment.mjs';
 import { automaticPosts, digestPosts, notePosts } from '../server/profile/feeds.mjs';
 import { publishSnapshot, readSnapshot } from '../server/profile/storage.mjs';
-import { timeline } from '../public/profile-assets/timeline.mjs';
-import { copy } from '../public/profile-assets/copy.mjs';
+import { timeline } from '../shared/profile/timeline.mts';
+import { copy } from '../shared/profile/copy.mts';
 
 const account = { label: 'Github', url: 'https://github.com/Special-Rapid', visible: true, icon: '' };
 const manual = { source: 'notice', date: '2026-12-12T12:00', title: '更新', url: '', image: '', summary: '<script>alert(1)</script>' };
