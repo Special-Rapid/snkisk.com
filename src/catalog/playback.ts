@@ -90,8 +90,8 @@ async function playShot(host: Host, shot: Shot, item: Work | null, replace?: () 
   }
 }
 
-async function join(host: Host, from: Shot, to: Shot, previous: Work | null, next: Work | null) {
-  const { feed, surface, locale, signal } = host;
+async function prepareBridge(host: Host, previous: Work | null, next: Work | null) {
+  const { feed, signal } = host;
   const link =
     previous && next && feed.transitions.find((entry) => entry.from === previous.id && entry.to === next.id);
   let bridge;
@@ -103,7 +103,7 @@ async function join(host: Host, from: Shot, to: Shot, previous: Work | null, nex
       signal.throwIfAborted();
     }
   }
-  return mountTransition({ surface, signal, locale, from, to, ...(bridge ? { bridge } : {}) });
+  return bridge;
 }
 
 export async function playReel(host: Host) {
@@ -129,8 +129,16 @@ export async function playReel(host: Host) {
     for (const next of [...ordered, null]) {
       display(previous, 'loading');
       const shot = next ? await prepare(next, signal) : standard('close');
+      const bridge = await prepareBridge(host, previous, next);
       await fresh();
-      const connection = await join(host, current, shot, previous, next);
+      const connection = await mountTransition({
+        surface: host.surface,
+        signal,
+        locale: host.locale,
+        from: current,
+        to: shot,
+        ...(bridge ? { bridge } : {}),
+      });
       signal.throwIfAborted();
       clear();
       cleanup = connection.dispose;

@@ -335,6 +335,34 @@ test('catalog build follows public state, independent ordering and display prefe
     await page.locator('ol').waitFor();
     assert.equal(await stage.count(), 0);
     assert.ok(reads >= 8);
+    const bridge = {
+      service: 'bridge',
+      revision: 'a'.repeat(64),
+      sha256: 'b'.repeat(64),
+      version: '1.0.0',
+      engine: '1.0.0',
+    };
+    live = { ...catalog, epoch: 4, transitions: [{ from: 'hello', to: 'studio', motion: bridge }] };
+    let retired = false;
+    await page.route('**/motion.json', async (route) => {
+      await page.evaluate(() => {
+        const stage = document.querySelector('[data-phase]');
+        if (!stage) throw new Error('Missing stage');
+        new MutationObserver(() => {
+          if (stage.getAttribute('data-phase') === 'joining') document.body.dataset['stale'] = 'yes';
+        }).observe(stage, { attributes: true, attributeFilter: ['data-phase'] });
+      });
+      live = { ...catalog, epoch: 5, items: [], reel: [] };
+      retired = true;
+      await route.abort();
+    });
+    await refresh();
+    await play.click();
+    await stage.waitFor();
+    await stage.waitFor({ state: 'detached' });
+    assert.ok(retired);
+    assert.equal(await page.locator('body').getAttribute('data-stale'), null);
+    assert.equal(await page.locator('ol a').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
     const plain = await browser.newPage({ javaScriptEnabled: false });
