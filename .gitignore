@@ -10,6 +10,7 @@ docs/
 !/public/llms.txt
 !/public/404.html
 !/public/_routes.json
+!/public/status/
 !/public/profile-assets/
 !/public/media/
 .env

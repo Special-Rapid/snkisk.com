@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 const publishedFiles = [
   '404.html',
+  'status/NOTICE.txt',
   '_redirects',
   '_routes.json',
   'profile-assets/profile.css',

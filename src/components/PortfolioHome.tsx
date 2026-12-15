@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createElement, useEffect, type ReactNode } from 'react';
 import { copy, wordmark, type Locale } from './motion-led/copy';
 import styles from './PortfolioHome.module.css';
 
@@ -38,7 +38,12 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
   return <a className={styles['projectLink']} href={href} target="_blank" rel="noreferrer">{children}<span aria-hidden="true">↗</span></a>;
 }
 
-export default function PortfolioHome({ locale }: { locale: Locale }) {
+export default function PortfolioHome({ locale, theme, visible }: { locale: Locale; theme: 'light' | 'dark'; visible: boolean }) {
+  useEffect(() => {
+    if (visible) void import('../status/managed').catch(() => {
+      // The normal link remains available if the optional chunk cannot load.
+    });
+  }, [visible]);
   const text = copy[locale];
   return (
     <div className={styles['site']}>
@@ -101,7 +106,7 @@ export default function PortfolioHome({ locale }: { locale: Locale }) {
         <p className={styles['hensyokuNotice']}>{text.notice}</p>
       </section>
 
-      <footer className={styles['footer']}><p>snkisk / selected work</p><a href="https://status.snkisk.com/" rel="noreferrer">{text.serviceStatus}</a><a href="#top">{text.back} <span aria-hidden="true">↑</span></a></footer>
+      <footer className={styles['footer']}><p>snkisk / selected work</p>{visible && createElement('snkisk-status', { managed: '', service: 'home', variant: 'compact', lang: locale, theme })}<a href="https://status.snkisk.com/"  rel="noreferrer">{text.serviceStatus}</a><a href="#top">{text.back} <span aria-hidden="true">↑</span></a></footer>
     </div>
   );
 }

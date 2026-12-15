@@ -28,6 +28,13 @@ export function fixtures() {
   const seen = new Set<string>();
   const unknown = new Set<string>();
   function respond(url: string) {
+    if (url === 'https://status.snkisk.com/widget/v1.json') {
+      const generated = Date.now();
+      const checks = [{id:'home', service:'home', label:'healthy', ja:'ホーム', en:'Home',
+        observed:generated, incident:null, maintenanceUntil:0}];
+      return {contentType:'application/json',headers:{'access-control-allow-origin':'*'},
+        body:Buffer.from(JSON.stringify({generated,checks}))};
+    }
     const png = media.get(url);
     if (png) {
       seen.add(url);
