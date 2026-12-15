@@ -1,0 +1,50 @@
+.reel {
+  margin-top: var(--space-md);
+}
+.controls,
+.caption {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.reel .controls button {
+  min-height: var(--target-size);
+  padding: 0 var(--space-md);
+  font: inherit;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.controls button:first-child {
+  background: var(--ink);
+  color: var(--surface);
+}
+.stage {
+  margin-top: var(--space-md);
+  width: min(100%, 108svh);
+  aspect-ratio: 16 / 9;
+  background: var(--media-ground);
+  margin-inline: auto;
+  position: relative;
+  overflow: hidden;
+}
+.stage > * {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.caption {
+  padding-block: var(--space-sm);
+}
+.caption a {
+  font-weight: var(--weight-label);
+  display: inline-flex;
+  min-height: var(--target-size);
+  align-items: center;
+}
+.caption span {
+  color: var(--muted);
+}

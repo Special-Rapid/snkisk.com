@@ -1,5 +1,7 @@
+import Reel from './Reel';
+import { useMedia } from '../components/motion-led/preferences';
 import Preview from './Preview';
-import { createElement, useEffect, useRef, useState } from 'react';
+import { useCallback, createElement, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { usePreferences, savePreference } from '../components/motion-led/preferences';
 import { copy } from '../components/motion-led/copy';
@@ -44,8 +46,17 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
   const [feed, setFeed] = useState<Catalog | null>();
   const [decode] = useState(createCatalogDecoder);
   const subscription = useRef<Subscription | null>(null);
+  const reduced = useMedia('(prefers-reduced-motion: reduce)');
+  const skip = useCallback(() => heading.current?.focus(), []);
+  const refresh = useCallback(() => subscription.current?.refresh() ?? Promise.resolve(false), []);
+  const [opening, setOpening] = useState<number>();
+  const reel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    if (opening !== undefined) setOpening(undefined);
+  }, [opening]);
 
   useEffect(() => {
     void import('../status/managed').catch(() => undefined);
@@ -55,8 +66,13 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
     const session = observe(decode, (next) => {
       if (!active) return;
       const focused = document.activeElement;
-      const inside = list.current?.contains(focused);
-      flushSync(() => setFeed(next));
+      const inside = list.current?.contains(focused) || reel.current?.contains(focused);
+      flushSync(() => {
+        if (first && next && !initialHash && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          setOpening(next.epoch);
+        if (!next) setOpening(undefined);
+        setFeed((old) => (old && next && old.epoch === next.epoch ? old : next));
+      });
       if (inside && !focused?.isConnected) heading.current?.focus();
       if (first && next && initialHash === window.location.hash && focused === document.body) {
         const target = document.getElementById(initialHash.slice(1));
@@ -115,6 +131,18 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
             </label>
           </div>
         </header>
+        <div ref={reel}>
+          {feed && feed.reel.length > 0 && !reduced && (
+            <Reel
+              key={feed.epoch + locale}
+              feed={feed}
+              locale={locale}
+              refresh={refresh}
+              auto={opening === feed.epoch}
+              skip={skip}
+            />
+          )}
+        </div>
         <h1 id="projects" ref={heading} tabIndex={-1}>
           {text.title}
           {feed && <span className={styles['count']}> ({feed.items.length})</span>}
