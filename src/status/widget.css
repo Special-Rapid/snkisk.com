@@ -33,3 +33,10 @@ a:focus-visible{outline:3px solid light-dark(#145bc1,#8ebeff);outline-offset:-3p
 :host([variant=banner]){display:block}
 :host([variant=banner]) a{border-inline-start:.3em solid var(--mark);padding:.75em 1em}
 :host([variant=banner]) .detail{margin-inline-start:auto}
+
+@supports not (color: light-dark(black, white)) {
+  :host { --ink:#162539; --panel:#fff; --line:#ccd7e0; --sub:#516075; }
+  :host([theme="dark"]) { --ink:#edf3f8; --panel:#172130; --line:#435268; --sub:#adbed0; }
+  a, a[data-status] { --mark:var(--ink); }
+  a:focus { outline:3px solid currentColor; outline-offset:-3px; }
+}

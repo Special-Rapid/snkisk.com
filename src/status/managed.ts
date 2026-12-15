@@ -1,4 +1,4 @@
-// The build imports the immutable 1.0.0 component before this adapter runs.
+import './widget';
 const hosts = new Map([
   ['https://snkisk.com', 'home'],
   ['https://go.snkisk.com', 'go'],
@@ -35,29 +35,32 @@ const eligible = (node: HTMLElement) =>
     (target === 'legitils' && node.getAttribute('component') === 'legitils') ||
     (target === 'go' && node.getAttribute('component') === 'go'));
 
-async function request(event: string) {
-  return fetch('https://status.snkisk.com/widget/events', {
-    method: 'POST',
-    headers: { 'X-Widget-Event': event },
-    redirect: 'error',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(4000),
-    keepalive: true,
-  });
+async function request<T>(event: string, read: (response: Response) => Promise<T>) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch('https://status.snkisk.com/widget/events', {
+      method: 'POST',
+      headers: { 'X-Widget-Event': event },
+      redirect: 'error',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      signal: controller.signal,
+      keepalive: true,
+    });
+    return await read(response);
+  } finally { window.clearTimeout(timer); }
 }
 async function data(event: string): Promise<Record<string, unknown> | null> {
-  const response = await request(event);
-  if (!response.ok) return null;
-  const value: unknown = await response.json();
+  const value: unknown = await request(event, (response) => response.ok ? response.json() : Promise.resolve(null));
   return value && typeof value === 'object' && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value))
     : null;
 }
 async function report(page: Assignment, kind: 'view' | 'click') {
   try {
-    return (await request(kind + ':' + page.generation + ':' + page.token)).status === 204;
+    return await request(kind + ':' + page.generation + ':' + page.token, (response) => Promise.resolve(response.status === 204));
   } catch {
     return false;
   }
@@ -223,3 +226,5 @@ if (target && 'IntersectionObserver' in window) {
   setInterval(() => void update(), 60000);
   sync();
 }
+
+export {};

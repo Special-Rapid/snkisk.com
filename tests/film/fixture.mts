@@ -70,11 +70,6 @@ export async function site(dist: string) {
     await load('/assets/'+entry.name,join(assets,entry.name),
       entry.name.endsWith('.css') ? 'text/css' : 'text/javascript');
   }
-  if ((await readdir(root)).includes('status')) {
-    for (const name of ['widget-1.1.0.js', 'widget-1.0.0.js', 'widget-1.0.0.css']) {
-      await load('/status/'+name, join(root,'status',name), name.endsWith('.js') ? 'text/javascript' : 'text/css');
-    }
-  }
   assert.ok(scriptBytes > 0);
   // Other routes ship standalone modules. Report them separately without
   // making them available to the opening page or counting them as its load.

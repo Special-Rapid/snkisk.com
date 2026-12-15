@@ -1,13 +1,11 @@
-import ts from 'typescript';
-import { createHash } from 'node:crypto';
 import { defineConfig, transformWithEsbuild } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const publishedFiles = [
-  'status/widget-1.0.0.css', 'status/NOTICE.txt',
   '404.html',
+  'status/NOTICE.txt',
   '_redirects',
   '_routes.json',
   'profile-assets/profile.css',
@@ -66,22 +64,6 @@ export default defineConfig({
     async generateBundle() {
       for (const [fileName, source] of modules) {
         this.emitFile({ type: 'asset', fileName, source: await compileProfile(projectRoot, source) });
-      }
-      for (const [name, version, digest] of [
-        ['widget', '1.0.0', 'e4204b3a2b7c7aa9dacdf21997904d331e4afbcf03458d5f797778dbf4c011b2'],
-        ['managed', '1.1.0', '2b6d78f804eb231299bc19fe8a9790f814a8bd15e9dc5014d92fff8ed383a138'],
-      ] as const) {
-        const file = name + '.mts';
-        const input = readFileSync(resolve(projectRoot, 'src/status', file), 'utf8');
-        const compiled = ts.transpileModule(input, {
-          compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true },
-          fileName: file,
-        }).outputText;
-        const source = (name === 'managed' ? "import './widget-1.0.0.js';\n" : '') + compiled;
-        if (createHash('sha256').update(source).digest('hex') !== digest) {
-          throw new Error('Unexpected status widget output: ' + file);
-        }
-        this.emitFile({ type: 'asset', fileName: 'status/widget-' + version + '.js', source });
       }
       const publicDirectory = resolve(projectRoot, 'public');
       const publicRoot = resolve(realpathSync(projectRoot), 'public');

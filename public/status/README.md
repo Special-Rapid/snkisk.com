@@ -1,7 +1,5 @@
 # Portfolio status
 
-Keep the MIT notice, local adapter 1.1.0, base module 1.0.0 and matching stylesheet together. The public home footer mounts the indicator only while the home view is visible. The original status and return links remain independent. Locale and theme follow the portfolio preferences.
+The home view lazily imports the TypeScript adapter and its base component from src/status. Vite serves these modules during development, transforms them for the configured production targets and emits a separate stylesheet for the shadow root. Keep the MIT notice with the build. Adaptations from Status 1.1.0 and 1.0.0 cover module imports, the stylesheet URL, color fallback and request timeout. Browsers without checkVisibility can still display status but skip experiment measurement.
 
-The public feed and display requests omit credentials and referrers. Active experiments count visible impressions and the first details click per page without page URLs.
-
-Vite compiles the pinned TypeScript modules from src/status. SHA-256 checks compare the generated module bodies with the published distribution, omitting its compiler banner. A mismatch stops the build.
+Public requests omit credentials and referrers. The normal status and return links are independent of the optional module.

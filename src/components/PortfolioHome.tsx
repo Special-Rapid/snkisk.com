@@ -40,13 +40,9 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
 
 export default function PortfolioHome({ locale, theme, visible }: { locale: Locale; theme: 'light' | 'dark'; visible: boolean }) {
   useEffect(() => {
-    if (!visible || document.querySelector('script[data-status-module]')) return;
-    const script = document.createElement('script');
-    script.type = 'module';
-    script.dataset['statusModule'] = '';
-    script.referrerPolicy = 'no-referrer';
-    script.src = '/status/widget-1.1.0.js';
-    document.head.append(script);
+    if (visible) void import('../status/managed').catch(() => {
+      // The normal link remains available if the optional chunk cannot load.
+    });
   }, [visible]);
   const text = copy[locale];
   return (

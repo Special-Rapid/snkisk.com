@@ -1,3 +1,4 @@
+import sheetURL from './widget.css?url&no-inline';
 // One public, credential-free snapshot per document. No host configuration
 // is sent to Status and no text supplied by the embedding site becomes HTML.
 const origin='https://status.snkisk.com';
@@ -93,7 +94,7 @@ class StatusWidget extends HTMLElement {
     sheet.rel='stylesheet';
     sheet.crossOrigin='anonymous';
     sheet.referrerPolicy='no-referrer';
-    sheet.href=new URL('./widget-1.0.0.css',import.meta.url).href;
+    sheet.href=sheetURL;
     this.link.referrerPolicy='no-referrer';
     this.state.setAttribute('aria-live','polite');
     this.link.append(this.heading,' ',this.state,' ',this.detail);
