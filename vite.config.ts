@@ -52,16 +52,20 @@ export default defineConfig({
       handler() { return readFileSync(resolve('src/catalog/shell.html'), 'utf8'); },
     },
     resolveId(id) {
+      if (id === 'virtual:portfolio-transition') return '\0portfolio-transition';
       return id === 'virtual:portfolio-motion' ? '\0portfolio-motion' : null;
     },
     async load(id) {
-      if (id !== '\0portfolio-motion') return null;
-      const sha = 'b9719c1fdfc39b12b48b78a976672f79a177ea33352b1b897b0b01e6548170c8';
-      const response = await fetch('https://motion-cdn.snkisk.com/sdk/1.0.0/' + sha + '/motion.mjs', {
+      const transition = id === '\0portfolio-transition';
+      if (!transition && id !== '\0portfolio-motion') return null;
+      const sha = transition ? 'c32915428ea1feee3c08c44357d45c02f743bf8dbc736f227cf433f7c4ce48aa' :
+        'b9719c1fdfc39b12b48b78a976672f79a177ea33352b1b897b0b01e6548170c8';
+      const path = transition ? 'transitions/1.0.0/' + sha + '/transition.mjs' : '1.0.0/' + sha + '/motion.mjs';
+      const response = await fetch('https://motion-cdn.snkisk.com/sdk/' + path, {
         credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000),
       });
       if (response.status !== 200 || !response.body) throw new Error('Motion SDK unavailable');
-      const bytes = new Uint8Array(25374);
+      const bytes = new Uint8Array(transition ? 21681 : 25374);
       const reader = response.body.getReader();
       let size = 0;
       for (;;) {

@@ -156,7 +156,9 @@ test('catalog build follows public state, independent ordering and display prefe
       snapshot = null;
       const before = reads;
       let resume: (() => void) | undefined;
-      hold = new Promise<void>(resolve => { resume = resolve; });
+      hold = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
       const request = page.waitForRequest(feed);
       await retry.click();
       await request;
@@ -202,16 +204,167 @@ test('catalog build follows public state, independent ordering and display prefe
       await refresh();
       await page.getByText(/W{160}/).waitFor();
       await check('expanded');
-      assert.ok(await links.first().evaluate(link => {
-        const row = link.closest('li')?.getBoundingClientRect();
-        const rect = link.getBoundingClientRect();
-        return row && rect.top >= row.top && rect.bottom <= row.bottom &&
-          rect.left >= row.left && rect.right <= row.right;
-      }), 'expanded link must remain inside its row');
+      assert.ok(
+        await links.first().evaluate((link) => {
+          const row = link.closest('li')?.getBoundingClientRect();
+          const rect = link.getBoundingClientRect();
+          return (
+            row &&
+            rect.top >= row.top &&
+            rect.bottom <= row.bottom &&
+            rect.left >= row.left &&
+            rect.right <= row.right
+          );
+        }),
+        'expanded link must remain inside its row',
+      );
       assert.equal(await image.count(), 0);
       assert.deepEqual(errors, []);
       await page.close();
     }
+    const page = await browser.newPage({
+      locale: 'ja-JP',
+      reducedMotion: 'no-preference',
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: 'block',
+    });
+    page.setDefaultTimeout(10000);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    let live: unknown = catalog;
+    let reads = 0;
+    let hold: Promise<void> | undefined;
+    await page.route('**/*', async (route) => {
+      const url = route.request().url();
+      if (new URL(url).origin === origin) return route.continue();
+      if (url !== feed) return route.abort();
+      reads++;
+      const value = live;
+      if (hold) await hold;
+      await route.fulfill({
+        status: value ? 200 : 503,
+        json: value ?? {},
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      });
+    });
+    await page.goto(origin);
+    const stage = page.locator('[data-phase]');
+    const pause = page.getByRole('button', { name: '一時停止' });
+    const replay = page.getByRole('button', { name: 'もう一度再生' });
+    const refresh = () =>
+      page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    const evidence = async (name: string) => {
+      const dir = process.env['CATALOG_EVIDENCE'];
+      if (dir)
+        await page.screenshot({ path: dir + '/' + engine.name() + '-reel-' + name + '.png', fullPage: true });
+    };
+    await page.locator('[data-scene="hello"][data-phase="playing"] svg').waitFor();
+    assert.equal(await page.locator('ol a').first().getAttribute('href'), second.url);
+    await pause.click();
+    const svg = stage.locator('svg');
+    const still = await svg.innerHTML();
+    await refresh();
+    await evidence('paused');
+    assert.equal(await svg.innerHTML(), still);
+    await page.getByRole('button', { name: '再開' }).click();
+    const caption = page.locator('section[aria-label=作品映像] a');
+    const checkTarget = async (url: string) => {
+      await caption.focus();
+      await page.waitForTimeout(3500);
+      assert.equal(await caption.evaluate((el) => el === document.activeElement), true);
+      await caption.evaluate((el) =>
+        el.addEventListener(
+          'click',
+          (event) => {
+            event.preventDefault();
+            el.setAttribute('data-target', el.getAttribute('href') ?? '');
+          },
+          { once: true },
+        ),
+      );
+      await page.keyboard.press('Enter');
+      assert.equal(await caption.getAttribute('data-target'), url);
+      await pause.focus();
+    };
+    await checkTarget(work.url);
+    await page.locator('[data-phase="joining"]').waitFor();
+    await evidence('joining');
+    await page.locator('[data-scene="studio"][data-phase="playing"]').waitFor();
+    await checkTarget(second.url);
+    await caption.waitFor({ state: 'detached' });
+    assert.equal(await pause.evaluate((el) => el === document.activeElement), true);
+    live = { ...catalog, epoch: 2, items: [work], reel: ['hello'] };
+    await refresh();
+    const play = page.getByRole('button', { name: '作品映像を再生' });
+    await play.waitFor();
+    assert.equal(await page.locator('ol a').count(), 1);
+    assert.equal(await svg.count(), 0);
+    assert.equal(await page.locator('a[href="' + second.url + '"]').count(), 0);
+    assert.ok(await page.locator('h1').evaluate((el) => el === document.activeElement));
+    let resume: (() => void) | undefined;
+    hold = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const started = page.waitForRequest(feed);
+    await play.click();
+    await started;
+    await page.getByText('映像を準備しています…').waitFor();
+    await page.getByRole('button', { name: '一覧へ移動' }).click();
+    assert.ok(resume);
+    resume();
+    hold = undefined;
+    await replay.waitFor();
+    await evidence('skip');
+    assert.equal(await svg.count(), 0);
+    await replay.click();
+    await svg.waitFor();
+    await pause.focus();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await stage.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#projects:focus').count(), 1);
+    assert.equal(await page.locator('ol a').count(), 1);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await play.click();
+    await svg.waitFor();
+    live = null;
+    await refresh();
+    await page.getByRole('button', { name: '再読み込み' }).waitFor();
+    assert.equal(await svg.count(), 0);
+    live = { ...catalog, epoch: 3, reel: [] };
+    await page.getByRole('button', { name: '再読み込み' }).click();
+    await page.locator('ol').waitFor();
+    assert.equal(await stage.count(), 0);
+    assert.ok(reads >= 8);
+    const bridge = {
+      service: 'bridge',
+      revision: 'a'.repeat(64),
+      sha256: 'b'.repeat(64),
+      version: '1.0.0',
+      engine: '1.0.0',
+    };
+    live = { ...catalog, epoch: 4, transitions: [{ from: 'hello', to: 'studio', motion: bridge }] };
+    let retired = false;
+    await page.route('**/motion.json', async (route) => {
+      await page.evaluate(() => {
+        const stage = document.querySelector('[data-phase]');
+        if (!stage) throw new Error('Missing stage');
+        new MutationObserver(() => {
+          if (stage.getAttribute('data-phase') === 'joining') document.body.dataset['stale'] = 'yes';
+        }).observe(stage, { attributes: true, attributeFilter: ['data-phase'] });
+      });
+      live = { ...catalog, epoch: 5, items: [], reel: [] };
+      retired = true;
+      await route.abort();
+    });
+    await refresh();
+    await play.click();
+    await stage.waitFor();
+    await stage.waitFor({ state: 'detached' });
+    assert.ok(retired);
+    assert.equal(await page.locator('body').getAttribute('data-stale'), null);
+    assert.equal(await page.locator('ol a').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
     const plain = await browser.newPage({ javaScriptEnabled: false });
     await plain.route('**/*', (route) =>
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
