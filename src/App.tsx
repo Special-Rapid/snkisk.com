@@ -37,7 +37,7 @@ function PortfolioSite() {
         <label>{text.language}<select value={preferences.language} onChange={event => { const value = event.target.value as Language; preferences.setLanguage(value); savePreference('snkisk-site-language-v1', value); }}><option value="system">{text.system}</option><option value="ja">日本語</option><option value="en">English</option></select></label>
       </div>
     </PortfolioIntro>
-    <div className={styles['homeFrame']} hidden={!showHome} onFocusCapture={pause}><PortfolioHome locale={preferences.locale}/></div>
+    <div className={styles['homeFrame']} hidden={!showHome} onFocusCapture={pause}><PortfolioHome locale={preferences.locale} theme={preferences.resolvedTheme} visible={showHome}/></div>
   </main>;
 }
 export default function App() {
