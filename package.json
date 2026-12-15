@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc -b && vite build",
+    "test:catalog": "npm run build:catalog && node --test tests/catalog.browser.mts",
+    "build:catalog": "tsc -b && vite build --mode catalog",
     "test": "node --test tests/motion-timeline.test.mts tests/catalog.test.mts",
     "preview": "vite preview",
     "cf:whoami": "npx wrangler whoami",

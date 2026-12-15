@@ -1,6 +1,7 @@
 import { defineConfig, transformWithEsbuild } from 'vite';
 import react from '@vitejs/plugin-react';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
 const publishedFiles = [
@@ -34,6 +35,7 @@ async function compileProfile(root: string, source: string) {
   return code;
 }
 
+let catalogBuild = false;
 let projectRoot = '';
 
 export default defineConfig({
@@ -43,6 +45,40 @@ export default defineConfig({
     copyPublicDir: false,
   },
   plugins: [react(), {
+    name: 'catalog-build',
+    apply: (_config, env) => env.command === 'build' && env.mode === 'catalog',
+    transformIndexHtml: {
+      order: 'pre',
+      handler() { return readFileSync(resolve('src/catalog/shell.html'), 'utf8'); },
+    },
+    resolveId(id) {
+      return id === 'virtual:portfolio-motion' ? '\0portfolio-motion' : null;
+    },
+    async load(id) {
+      if (id !== '\0portfolio-motion') return null;
+      const sha = 'b9719c1fdfc39b12b48b78a976672f79a177ea33352b1b897b0b01e6548170c8';
+      const response = await fetch('https://motion-cdn.snkisk.com/sdk/1.0.0/' + sha + '/motion.mjs', {
+        credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000),
+      });
+      if (response.status !== 200 || !response.body) throw new Error('Motion SDK unavailable');
+      const bytes = new Uint8Array(25374);
+      const reader = response.body.getReader();
+      let size = 0;
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) break;
+        if (size + part.value.byteLength > bytes.length) {
+          await reader.cancel();
+          throw new Error('Oversized Motion SDK');
+        }
+        bytes.set(part.value, size);
+        size += part.value.byteLength;
+      }
+      if (size !== bytes.length) throw new Error('Truncated Motion SDK');
+      if (createHash('sha256').update(bytes).digest('hex') !== sha) throw new Error('Unexpected Motion SDK');
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    },
+  }, {
     name: 'profile-model',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
@@ -60,6 +96,7 @@ export default defineConfig({
     apply: 'build',
     configResolved(config) {
       projectRoot = config.root;
+      catalogBuild = config.mode === 'catalog';
     },
     async generateBundle() {
       for (const [fileName, source] of modules) {
@@ -75,7 +112,9 @@ export default defineConfig({
         if (!lstatSync(sourcePath).isFile() || realpathSync(sourcePath) !== resolve(publicRoot, fileName)) {
           throw new Error(`公開ファイルは通常のファイルである必要があります: ${fileName}`);
         }
-        this.emitFile({ type: 'asset', fileName, source: readFileSync(sourcePath) });
+        this.emitFile({ type: 'asset', fileName, source: catalogBuild && fileName === 'llms.txt'
+          ? '# snkisk\n\n[Portfolio](https://snkisk.com/)\n\n[Current public projects](https://motion-cdn.snkisk.com/v1/catalog.json)\n\nThis guide does not grant additional permission for model training.\n'
+          : readFileSync(sourcePath) });
       }
     },
   }],

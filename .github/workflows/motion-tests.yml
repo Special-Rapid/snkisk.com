@@ -29,3 +29,5 @@ jobs:
         run: npm exec --offline -- playwright install --with-deps --no-shell chromium
       - name: Run reduced-motion and profile browser tests
         run: npm run test:browser
+      - name: Check the catalog build and listing with synthetic projects
+        run: npm run test:catalog
