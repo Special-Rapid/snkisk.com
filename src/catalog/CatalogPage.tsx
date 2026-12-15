@@ -1,0 +1,180 @@
+import Preview from './Preview';
+import { createElement, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { usePreferences, savePreference } from '../components/motion-led/preferences';
+import { copy } from '../components/motion-led/copy';
+import { createCatalogDecoder, type Catalog } from './index';
+import site from '../App.module.css';
+import styles from './CatalogPage.module.css';
+
+type Subscription = { refresh(): Promise<boolean>; dispose(): void };
+type Observe = (
+  decode: ReturnType<typeof createCatalogDecoder>,
+  replace: (feed: Catalog | null) => void,
+) => Subscription;
+
+const messages = {
+  ja: {
+    title: '作品一覧',
+    profile: 'プロフィール',
+    pending: '作品を読み込んでいます…',
+    failed: '作品一覧を読み込めませんでした。',
+    retry: '再読み込み',
+    empty: '現在、公開中の作品はありません。',
+    status: '稼働状況',
+    top: '先頭へ戻る',
+  },
+  en: {
+    title: 'Selected work',
+    profile: 'Profile',
+    pending: 'Loading projects…',
+    failed: 'Could not load projects.',
+    retry: 'Try again',
+    empty: 'No projects are currently published.',
+    status: 'Service status',
+    top: 'Back to top',
+  },
+};
+
+export default function CatalogPage({ observe }: { observe: Observe }) {
+  const prefs = usePreferences();
+  const { locale, resolvedTheme } = prefs;
+  const text = messages[locale],
+    labels = copy[locale];
+  const [feed, setFeed] = useState<Catalog | null>();
+  const [decode] = useState(createCatalogDecoder);
+  const subscription = useRef<Subscription | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    void import('../status/managed').catch(() => undefined);
+    let active = true;
+    const initialHash = window.location.hash;
+    let first = true;
+    const session = observe(decode, (next) => {
+      if (!active) return;
+      const focused = document.activeElement;
+      const inside = list.current?.contains(focused);
+      flushSync(() => setFeed(next));
+      if (inside && !focused?.isConnected) heading.current?.focus();
+      if (first && next && initialHash === window.location.hash && focused === document.body) {
+        const target = document.getElementById(initialHash.slice(1));
+        if (target && list.current?.contains(target)) target.focus();
+      }
+      first = false;
+    });
+    subscription.current = session;
+    return () => {
+      active = false;
+      subscription.current = null;
+      session.dispose();
+    };
+  }, [observe, decode]);
+
+  return (
+    <main className={site['site']} data-theme={resolvedTheme} id="top">
+      <div className={styles['page']}>
+        <header className={styles['bar']}>
+          <strong>snkisk</strong>
+          <a href="/profile">{text.profile}</a>
+          <div className={site['preferences']}>
+            <label>
+              {labels.theme}
+              <select
+                value={prefs.theme}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === 'system' || value === 'dark' || value === 'light') {
+                    prefs.setTheme(value);
+                    savePreference('snkisk-site-theme-v1', value);
+                  }
+                }}
+              >
+                <option value="system">{labels.system}</option>
+                <option value="light">{labels.light}</option>
+                <option value="dark">{labels.dark}</option>
+              </select>
+            </label>
+            <label>
+              {labels.language}
+              <select
+                value={prefs.language}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === 'system' || value === 'ja' || value === 'en') {
+                    prefs.setLanguage(value);
+                    savePreference('snkisk-site-language-v1', value);
+                  }
+                }}
+              >
+                <option value="system">{labels.system}</option>
+                <option value="ja">日本語</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+          </div>
+        </header>
+        <h1 id="projects" ref={heading} tabIndex={-1}>
+          {text.title}
+          {feed && <span className={styles['count']}> ({feed.items.length})</span>}
+        </h1>
+        <div role="status">
+          {feed === undefined
+            ? text.pending
+            : feed === null
+              ? text.failed
+              : feed.items.length === 0
+                ? text.empty
+                : ''}
+        </div>
+        {feed === null && (
+          <button
+            type="button"
+            onClick={() => {
+              heading.current?.focus();
+              setFeed(undefined);
+              void subscription.current?.refresh();
+            }}
+          >
+            {text.retry}
+          </button>
+        )}
+        {feed && feed.items.length > 0 && (
+          <ol ref={list} className={styles['works']}>
+            {feed.items.map((item, index) => (
+              <li key={item.id}>
+                <span aria-hidden="true" className={styles['number']}>
+                  <i style={{ backgroundColor: item.accent ?? 'var(--signal)' }} />
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <h2 id={item.id + '-title'} tabIndex={-1}>
+                  <a href={item.url} referrerPolicy="no-referrer">
+                    {item.name[locale]} <span aria-hidden="true">↗</span>
+                  </a>
+                </h2>
+                <div>
+                  <p>{item.description[locale]}</p>
+                  {item.preview && <Preview key={JSON.stringify(item.preview)} source={item.preview} />}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <footer className={styles['bar']}>
+          <a href="#top">{text.top}</a>
+          {createElement('snkisk-status', {
+            managed: '',
+            service: 'home',
+            variant: 'compact',
+            lang: locale,
+            theme: resolvedTheme,
+          })}
+          <a rel="noreferrer" href="https://status.snkisk.com/#check-home">
+            {text.status}
+          </a>
+        </footer>
+      </div>
+    </main>
+  );
+}

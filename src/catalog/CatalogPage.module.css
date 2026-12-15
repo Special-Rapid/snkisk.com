@@ -1,0 +1,114 @@
+.page {
+  max-width: 96rem;
+  margin: auto;
+  padding: var(--space-lg) var(--page-space);
+  overflow-wrap: anywhere;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+.bar strong {
+  font-size: var(--text-brand);
+  letter-spacing: var(--tracking-brand);
+}
+.bar a {
+  display: inline-flex;
+  min-height: var(--target-size);
+  align-items: center;
+}
+.bar > :last-child {
+  margin-inline-start: auto;
+}
+.page a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+.page a:hover {
+  color: var(--signal);
+}
+.page :focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-gap);
+}
+.page h1 {
+  margin: clamp(3rem, 8vw, 8rem) 0 var(--space-lg);
+  font-size: var(--text-section);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-title);
+}
+.page button {
+  margin-top: var(--space-md);
+  min-height: var(--target-size);
+  font: inherit;
+  background: var(--ink);
+  color: var(--surface);
+  border: 0;
+  padding: 0 var(--space-md);
+  cursor: pointer;
+}
+.works {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.works li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-md);
+  padding: clamp(2rem, 5vw, 5rem) 0;
+  border-top: 1px solid var(--divider);
+}
+.number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.number i {
+  display: inline-block;
+  width: var(--signal-size);
+  height: var(--signal-size);
+  margin-inline-end: 0.65em;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--divider);
+}
+.works h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3.2vw, 3.4rem);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+}
+.works h2 a {
+  display: inline-block;
+  min-height: var(--target-size);
+  text-decoration-thickness: 0.05em;
+}
+.works p {
+  margin: 0;
+  color: var(--muted);
+  line-height: var(--leading-copy);
+}
+.page footer {
+  margin-top: var(--space-lg);
+  border-top: 1px solid var(--divider);
+  padding-top: var(--space-lg);
+}
+@media (max-width: 48rem) {
+  .works li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+  .bar > :last-child {
+    margin-inline-start: 0;
+  }
+}
+.preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 22rem;
+  margin-top: var(--space-md);
+  object-fit: contain;
+}
+.count { font-size: var(--text-title); vertical-align: super; letter-spacing: normal; color: var(--muted); }
