@@ -4,7 +4,6 @@ import Preview from './Preview';
 import { useCallback, createElement, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { usePreferences, savePreference } from '../components/motion-led/preferences';
-import { copy } from '../components/motion-led/copy';
 import { createCatalogDecoder, type Catalog } from './index';
 import site from '../App.module.css';
 import styles from './CatalogPage.module.css';
@@ -17,6 +16,11 @@ type Observe = (
 
 const messages = {
   ja: {
+    theme: 'テーマ',
+    language: '言語',
+    system: 'システム',
+    light: 'ライト',
+    dark: 'ダーク',
     title: '作品一覧',
     profile: 'プロフィール',
     pending: '作品を読み込んでいます…',
@@ -27,6 +31,11 @@ const messages = {
     top: '先頭へ戻る',
   },
   en: {
+    theme: 'Theme',
+    language: 'Language',
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
     title: 'Selected work',
     profile: 'Profile',
     pending: 'Loading projects…',
@@ -41,8 +50,7 @@ const messages = {
 export default function CatalogPage({ observe }: { observe: Observe }) {
   const prefs = usePreferences();
   const { locale, resolvedTheme } = prefs;
-  const text = messages[locale],
-    labels = copy[locale];
+  const text = messages[locale];
   const [feed, setFeed] = useState<Catalog | null>();
   const [decode] = useState(createCatalogDecoder);
   const subscription = useRef<Subscription | null>(null);
@@ -50,6 +58,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
   const skip = useCallback(() => heading.current?.focus(), []);
   const refresh = useCallback(() => subscription.current?.refresh() ?? Promise.resolve(false), []);
   const [opening, setOpening] = useState<number>();
+  const [initial, setInitial] = useState(true);
   const reel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -68,6 +77,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
       const focused = document.activeElement;
       const inside = list.current?.contains(focused) || reel.current?.contains(focused);
       flushSync(() => {
+        setInitial(false);
         if (first && next && !initialHash && !matchMedia('(prefers-reduced-motion: reduce)').matches)
           setOpening(next.epoch);
         if (!next) setOpening(undefined);
@@ -96,7 +106,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
           <a href="/profile">{text.profile}</a>
           <div className={site['preferences']}>
             <label>
-              {labels.theme}
+              {text.theme}
               <select
                 value={prefs.theme}
                 onChange={(event) => {
@@ -107,13 +117,13 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
                   }
                 }}
               >
-                <option value="system">{labels.system}</option>
-                <option value="light">{labels.light}</option>
-                <option value="dark">{labels.dark}</option>
+                <option value="system">{text.system}</option>
+                <option value="light">{text.light}</option>
+                <option value="dark">{text.dark}</option>
               </select>
             </label>
             <label>
-              {labels.language}
+              {text.language}
               <select
                 value={prefs.language}
                 onChange={(event) => {
@@ -124,7 +134,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
                   }
                 }}
               >
-                <option value="system">{labels.system}</option>
+                <option value="system">{text.system}</option>
                 <option value="ja">日本語</option>
                 <option value="en">English</option>
               </select>
@@ -143,7 +153,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
             />
           )}
         </div>
-        <h1 id="projects" ref={heading} tabIndex={-1}>
+        <h1 hidden={initial} id="projects" ref={heading} tabIndex={-1}>
           {text.title}
           {feed && <span className={styles['count']}> ({feed.items.length})</span>}
         </h1>
@@ -189,19 +199,21 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
             ))}
           </ol>
         )}
-        <footer className={styles['bar']}>
-          <a href="#top">{text.top}</a>
-          {createElement('snkisk-status', {
-            managed: '',
-            service: 'home',
-            variant: 'compact',
-            lang: locale,
-            theme: resolvedTheme,
-          })}
-          <a rel="noreferrer" href="https://status.snkisk.com/#check-home">
-            {text.status}
-          </a>
-        </footer>
+        {!initial && (
+          <footer className={styles['bar']}>
+            <a href="#top">{text.top}</a>
+            {createElement('snkisk-status', {
+              managed: '',
+              service: 'home',
+              variant: 'compact',
+              lang: locale,
+              theme: resolvedTheme,
+            })}
+            <a rel="noreferrer" href="https://status.snkisk.com/#check-home">
+              {text.status}
+            </a>
+          </footer>
+        )}
       </div>
     </main>
   );

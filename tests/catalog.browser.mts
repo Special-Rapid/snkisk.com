@@ -231,7 +231,13 @@ test('catalog build follows public state, independent ordering and display prefe
     page.setDefaultTimeout(10000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    let live: unknown = catalog;
+    const longName = '長い作品名'.repeat(64);
+    const longWork = {
+      ...second,
+      name: { ...second.name, ja: longName },
+      description: { ...second.description, ja: '説明'.repeat(2000) },
+    };
+    let live: unknown = { ...catalog, items: [longWork, work] };
     let reads = 0;
     let hold: Promise<void> | undefined;
     await page.route('**/*', async (route) => {
@@ -256,7 +262,10 @@ test('catalog build follows public state, independent ordering and display prefe
     const evidence = async (name: string) => {
       const dir = process.env['CATALOG_EVIDENCE'];
       if (dir)
-        await page.screenshot({ path: dir + '/' + engine.name() + '-reel-' + name + '.png', fullPage: true });
+        await page.screenshot({
+          path: dir + '/' + engine.name() + '-reel-' + name + '.png',
+          fullPage: false,
+        });
     };
     await page.locator('[data-scene="hello"][data-phase="playing"] svg').waitFor();
     assert.equal(await page.locator('ol a').first().getAttribute('href'), second.url);
@@ -286,13 +295,22 @@ test('catalog build follows public state, independent ordering and display prefe
       assert.equal(await caption.getAttribute('data-target'), url);
       await pause.focus();
     };
+    const listTop = () => page.locator('h1').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const beforeEnd = await listTop();
     await checkTarget(work.url);
     await page.locator('[data-phase="joining"]').waitFor();
     await evidence('joining');
     await page.locator('[data-scene="studio"][data-phase="playing"]').waitFor();
+    assert.equal(await listTop(), beforeEnd);
+    assert.equal(await page.locator('ol a').first().textContent(), longName + ' ↗');
+    await evidence('long');
     await checkTarget(second.url);
     await caption.waitFor({ state: 'detached' });
     assert.equal(await pause.evaluate((el) => el === document.activeElement), true);
+    await replay.waitFor();
+    await evidence('end');
+    assert.equal(await svg.count(), 0);
+    assert.equal(await listTop(), beforeEnd);
     live = { ...catalog, epoch: 2, items: [work], reel: ['hello'] };
     await refresh();
     const play = page.getByRole('button', { name: '作品映像を再生' });

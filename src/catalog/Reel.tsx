@@ -105,7 +105,7 @@ export default function Reel({ feed, locale, auto, refresh, skip }: Props) {
         <button ref={button} type="button" onClick={toggle}>
           {playing ? (hold ? text.resume : text.pause) : phase === 'idle' ? text.play : text.replay}
         </button>
-        {playing && (
+        {(playing || phase === 'done') && (
           <button
             type="button"
             onClick={() => {
@@ -118,7 +118,7 @@ export default function Reel({ feed, locale, auto, refresh, skip }: Props) {
             {text.skip}
           </button>
         )}
-        <span role="status">{phase === 'loading' ? text.loading : phase === 'error' ? text.error : ''}</span>
+        <span role="status">{phase === 'error' ? text.error : ''}</span>
       </div>
       <div
         hidden={!playing}
@@ -127,12 +127,22 @@ export default function Reel({ feed, locale, auto, refresh, skip }: Props) {
         data-scene={item?.id}
         data-phase={phase}
       />
-      {item && (
-        <div className={css['caption']}>
-          <a ref={caption} href={item.url} referrerPolicy="no-referrer">
-            {item.name[locale]} ↗
-          </a>
-          <span>{item.description[locale]}</span>
+      {phase === 'done' && (
+        <div className={css['end']} aria-hidden="true">
+          snkisk
+        </div>
+      )}
+      {(playing || phase === 'done') && (
+        <div className={css['details']}>
+          <span role="status">{phase === 'loading' ? text.loading : ''}</span>
+          {item && (
+            <div className={css['caption']}>
+              <a ref={caption} href={item.url} referrerPolicy="no-referrer">
+                {item.name[locale]} ↗
+              </a>
+              <span>{item.description[locale]}</span>
+            </div>
+          )}
         </div>
       )}
     </section>
