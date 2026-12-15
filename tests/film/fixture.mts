@@ -28,6 +28,13 @@ export function fixtures() {
   const seen = new Set<string>();
   const unknown = new Set<string>();
   function respond(url: string) {
+    if (url === 'https://status.snkisk.com/widget/v1.json') {
+      const generated = Date.now();
+      const checks = [{id:'home', service:'home', label:'healthy', ja:'ホーム', en:'Home',
+        observed:generated, incident:null, maintenanceUntil:0}];
+      return {contentType:'application/json',headers:{'access-control-allow-origin':'*'},
+        body:Buffer.from(JSON.stringify({generated,checks}))};
+    }
     const png = media.get(url);
     if (png) {
       seen.add(url);
@@ -62,6 +69,11 @@ export async function site(dist: string) {
     if (!entry.isFile() || !/\.(css|js)$/.test(entry.name)) continue;
     await load('/assets/'+entry.name,join(assets,entry.name),
       entry.name.endsWith('.css') ? 'text/css' : 'text/javascript');
+  }
+  if ((await readdir(root)).includes('status')) {
+    for (const name of ['widget-1.1.0.js', 'widget-1.0.0.js', 'widget-1.0.0.css']) {
+      await load('/status/'+name, join(root,'status',name), name.endsWith('.js') ? 'text/javascript' : 'text/css');
+    }
   }
   assert.ok(scriptBytes > 0);
   // Other routes ship standalone modules. Report them separately without
