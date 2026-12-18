@@ -1,7 +1,7 @@
 import { object } from '../server/profile/bindings.mts';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { chromium, webkit, type Route } from 'playwright';
+import { test, type TestContext } from 'node:test';
+import { chromium, webkit, type Browser, type Route } from 'playwright';
 import { normalizeProfile, profileURL } from '../shared/profile/model.mts';
 import { profileBrowserFixture } from './support/profile-fixture.mts';
 
@@ -14,11 +14,23 @@ declare global {
 
 const engine = process.env['PROFILE_BROWSER'] === 'webkit' ? webkit : chromium;
 
-test('profile editor publishes through preview, recovers on failure, and supports keyboard and pointer reorder', async (t) => {
+async function openProfile(t: TestContext) {
   const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  let browser: Browser | undefined;
+  // The server waits for open browser connections before it can finish closing.
+  t.after(async () => {
+    try {
+      await browser?.close();
+    } finally {
+      await fixture.close();
+    }
+  });
+  browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
+  return { fixture, browser };
+}
+
+test('profile editor publishes through preview, recovers on failure, and supports keyboard and pointer reorder', async (t) => {
+  const { fixture, browser } = await openProfile(t);
   const context = await browser.newContext({ locale: 'en-US', colorScheme: 'dark', viewport: { width: 360, height: 780 } });
   const page = await context.newPage();
   await page.route('https://images.snkisk.com/**', (route) => route.abort());
@@ -133,10 +145,7 @@ test('profile editor publishes through preview, recovers on failure, and support
 });
 
 test('profile uses the browser language and follows the OS appearance without selectors', async (t) => {
-  const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  const { fixture, browser } = await openProfile(t);
   const context = await browser.newContext({ locale: 'fr-CA', viewport: { width: 320, height: 760 }, colorScheme: 'light' });
   const page = await context.newPage();
   for (const path of ['/profile', '/profile/admin']) {
@@ -156,10 +165,7 @@ test('profile uses the browser language and follows the OS appearance without se
 });
 
 test('preview and public rows show the same destinations at a compact scale', async (t) => {
-  const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  const { fixture, browser } = await openProfile(t);
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 800 } });
   await page.route('https://images.snkisk.com/**', route => route.fulfill({
     path: 'public/profile-assets/profile-background.webp', contentType: 'image/webp',
@@ -204,10 +210,7 @@ test('preview and public rows show the same destinations at a compact scale', as
 });
 
 test('publish an announcement and a linked post, filter the timeline and measure a digest once', async t => {
-  const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  const { fixture, browser } = await openProfile(t);
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
   await context.route('https://**/*', route => route.fulfill({ path: 'public/profile-assets/profile-background.webp', contentType: 'image/webp' }));
   const page = await context.newPage();
@@ -282,10 +285,7 @@ test('publish an announcement and a linked post, filter the timeline and measure
 });
 
 test('recent posts switches preserve independent preferences and preview visibility', async t => {
-  const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  const { fixture, browser } = await openProfile(t);
   const profile = { name: '新快速', bio: '', image: '', links: [],
     posts: [{ source: 'notice', title: 'お知らせ本文', date: '2026-12-11T14:00', url: '', image: '', summary: '' }] };
   await fixture.env.PROFILE_DB.prepare('UPDATE personal_profile SET document=? WHERE id=1').bind(JSON.stringify(normalizeProfile(profile))).run();
@@ -357,10 +357,7 @@ test('recent posts switches preserve independent preferences and preview visibil
 });
 
 test('fixed digest layouts preserve repository links and do not count disclosure or navigation', async t => {
-  const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  const { fixture, browser } = await openProfile(t);
   const db = fixture.env.PROFILE_DB;
   const repos = ['Special-Rapid/demo', 'other/demo', 'Special-Rapid/site', 'other/long-name', 'Special-Rapid/test']
     .map(repo => ({ repo, url: 'https://github.com/' + repo + '/issues/1', detail: repo + '：変更を確認' }));
@@ -394,10 +391,7 @@ test('fixed digest layouts preserve repository links and do not count disclosure
 });
 
 test('copy by keyboard reports success and denial without duplicating pending writes', async t => {
-  const fixture = await profileBrowserFixture(t.mock);
-  t.after(() => fixture.close());
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(() => browser.close());
+  const { fixture, browser } = await openProfile(t);
   const profile = normalizeProfile({ name: 'Example', bio: '', image: '', links: [], posts: [] });
   await fixture.env.PROFILE_DB.prepare('UPDATE personal_profile SET document=? WHERE id=1').bind(JSON.stringify(profile)).run();
   for (const [locale, success, failure] of [
@@ -435,12 +429,7 @@ test('copy by keyboard reports success and denial without duplicating pending wr
 });
 
 test('invalid responses keep the editor closed or preserve the pending preview', async t => {
-  const fixture = await profileBrowserFixture(t.mock);
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(async () => {
-    await browser.close();
-    await fixture.close();
-  });
+  const { fixture, browser } = await openProfile(t);
   const page = await browser.newPage({ locale: 'en-US' });
   page.setDefaultTimeout(6000);
   await page.route('https://**/*', route => route.abort());
@@ -477,12 +466,7 @@ test('invalid responses keep the editor closed or preserve the pending preview',
 });
 
 test('changing only the digest mode marks edits and stale recovery cannot clear the draft', async t => {
-  const fixture = await profileBrowserFixture(t.mock);
-  const browser = await engine.launch(engine === chromium ? { channel: 'chromium' } : {});
-  t.after(async () => {
-    await browser.close();
-    await fixture.close();
-  });
+  const { fixture, browser } = await openProfile(t);
   const page = await browser.newPage({ locale: 'en-US' });
   page.setDefaultTimeout(6000);
   await page.route('https://**/*', route => route.abort());
