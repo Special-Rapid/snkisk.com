@@ -9,3 +9,9 @@ Listing order follows items. The reel order is independent. Image bytes are limi
 The optional build also pins the transition module by size and SHA-256. Playback follows the reel IDs, using approved clips when available and standard scenes for the opening, closing and projects without a usable download. The linked caption uses the current catalog language. Pause holds the animation clock. Focusing a caption link also holds playback until focus leaves it. Skipping cancels playback and focuses the list. A new catalog generation or an unavailable feed retires the player. Playback checks publication before each transition and before showing the next scene. A deep link suppresses autoplay. Reduced motion removes the player and leaves the list accessible.
 
 After playback the static wordmark keeps the stage in place without retaining a scene. Captions show a short excerpt. Read the full description in the list. The catalog entry uses only preference labels and does not import the legacy project descriptions.
+
+## Gallery images
+
+[Issue 89](https://github.com/Special-Rapid/snkisk.com/issues/89) keeps the v1 subscription authoritative. For a nonempty listing, read the optional v2 catalog and require its epoch, works, reel and transitions to match the decoded listing. On a new epoch, withdrawal or failed gallery read, remove obsolete images. An unavailable gallery leaves the descriptions, links and legacy preview usable.
+
+The list renders up to four images in publication order with localized alternatives. They inherit the existing appearance and language preferences, fit one or two columns, and need no animation. Verify delayed withdrawal, desktop and narrow layouts, enlarged text and language changes with the catalog browser tests before enabling the entry.
