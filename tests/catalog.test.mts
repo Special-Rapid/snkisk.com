@@ -59,3 +59,28 @@ test('the budget applies to the published URL text before browser percent encodi
   assert.ok(Buffer.byteLength(JSON.stringify(items.map(() => new URL(url).href))) > 262_144);
   assert.deepEqual(createCatalogDecoder()(input), input);
 });
+
+test('gallery metadata must describe the exact current listing, order and revision', async () => {
+  const { galleriesFor } = await import('../src/catalog/index.ts');
+  const demo = { ...work, preview: null };
+  const current = createCatalogDecoder()({ ...data, items: [other, demo] });
+  const frame = { ...image, service: 'plain', alt: name };
+  const frames = Array.from({ length: 4 }, (_, index) => ({ ...frame, file: index + '.webp' }));
+  const plain = { ...other, gallery: frames };
+  const animated = { ...demo, gallery: [{ ...image, alt: name }] };
+  const v2 = { ...data, schemaVersion: 2, items: [plain, animated] };
+  const images = galleriesFor(current, v2);
+  assert.deepEqual(images.get('plain'), frames);
+  assert.deepEqual(images.get('demo'), animated.gallery);
+  for (const patch of [
+    { epoch: 2 }, { schemaVersion: 1 }, { items: [animated, plain] }, { reel: [] }, { transitions: [] },
+    { items: [plain, { ...animated, url: 'https://demo.snkisk.com/other' }] },
+    { items: [plain, { ...animated, preview: image }] },
+    { items: [plain, { ...animated, gallery: [{ ...image, alt: name, revision: 'b'.repeat(64) }] }] },
+  ]) assert.throws(() => galleriesFor(current, { ...v2, ...patch }));
+  for (const gallery of [
+    [...frames, frame], [frame, frame], [{ ...frame, service: 'demo' }], [{ ...frame, alt: { ja: '一' } }],
+    [{ ...frame, file: '../escape.png' }], [{ ...frame, alt: { ...name, en: ' ' } }],
+    [frame, { ...frame, file: 'two.png', revision: 'b'.repeat(64) }],
+  ]) assert.throws(() => galleriesFor(current, { ...v2, items: [{ ...plain, gallery }, animated] }));
+});

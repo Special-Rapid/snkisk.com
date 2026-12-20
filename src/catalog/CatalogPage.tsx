@@ -1,5 +1,6 @@
 import Reel from './Reel';
 import { useMedia } from '../components/motion-led/preferences';
+import { readGalleries } from './gallery';
 import Preview from './Preview';
 import { useCallback, createElement, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -52,6 +53,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
   const { locale, resolvedTheme } = prefs;
   const text = messages[locale];
   const [feed, setFeed] = useState<Catalog | null>();
+  const [galleries, setGalleries] = useState<Awaited<ReturnType<typeof readGalleries>>>();
   const [decode] = useState(createCatalogDecoder);
   const subscription = useRef<Subscription | null>(null);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
@@ -72,11 +74,22 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
     let active = true;
     const initialHash = window.location.hash;
     let first = true;
+    let pending: AbortController | undefined;
+    let timer: number | undefined;
+    let epoch: number | undefined;
+    const cancel = () => {
+      pending?.abort();
+      window.clearTimeout(timer);
+    };
     const session = observe(decode, (next) => {
       if (!active) return;
+      cancel();
+      const changed = !next || next.epoch !== epoch;
+      epoch = next?.epoch;
       const focused = document.activeElement;
       const inside = list.current?.contains(focused) || reel.current?.contains(focused);
       flushSync(() => {
+        if (changed) setGalleries(undefined);
         setInitial(false);
         if (first && next && !initialHash && !matchMedia('(prefers-reduced-motion: reduce)').matches)
           setOpening(next.epoch);
@@ -89,10 +102,27 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
         if (target && list.current?.contains(target)) target.focus();
       }
       first = false;
+      if (!next?.items.length) return;
+      const controller = new AbortController();
+      pending = controller;
+      const timeout = window.setTimeout(() => {
+        controller.abort();
+        setGalleries(undefined);
+      }, 8000);
+      timer = timeout;
+      void readGalleries(next, controller.signal)
+        .then((photos) => {
+          if (!controller.signal.aborted) setGalleries(photos);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setGalleries(undefined);
+        })
+        .finally(() => window.clearTimeout(timeout));
     });
     subscription.current = session;
     return () => {
       active = false;
+      cancel();
       subscription.current = null;
       session.dispose();
     };
@@ -193,6 +223,13 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
                 </h2>
                 <div>
                   <p>{item.description[locale]}</p>
+                  {galleries?.has(item.id) && (
+                    <div className={styles['gallery']}>
+                      {galleries.get(item.id)?.map(({ alt, ...source }) => (
+                        <Preview key={JSON.stringify(source)} source={source} alt={alt[locale]} />
+                      ))}
+                    </div>
+                  )}
                   {item.preview && <Preview key={JSON.stringify(item.preview)} source={item.preview} />}
                 </div>
               </li>

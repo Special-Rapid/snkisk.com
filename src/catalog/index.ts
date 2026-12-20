@@ -109,3 +109,35 @@ export function createCatalogDecoder() {
     return next;
   };
 }
+
+/** The pinned SDK owns the listing. A second response may only supply its ordered images. */
+export function galleriesFor(current: Catalog, input: unknown) {
+  const { schemaVersion, epoch, items, reel, transitions } =
+    record(input, 'schemaVersion epoch items reel transitions');
+  check(schemaVersion === 2 && epoch === current.epoch);
+  const images = new Map<string, ReturnType<typeof gallery>>();
+  const legacy = list(items).map((value) => {
+    const { gallery: raw, ...item } = record(value, 'id name description url accent featured motion preview gallery');
+    const entry = work(item);
+    const photos = gallery(raw, entry);
+    if (photos.length) images.set(entry.id, photos);
+    return item;
+  });
+  const snapshot = parse({ schemaVersion: 1, epoch, items: legacy, reel, transitions });
+  check(JSON.stringify(snapshot) === JSON.stringify(current));
+  return images;
+}
+
+function gallery(raw: unknown, entry: ReturnType<typeof work>) {
+  const names = new Set<string>();
+  let edition = entry.motion;
+  return list(raw, 4).map((photo) => {
+    const { alt, ...rest } = record(photo, fields + ' file alt');
+    const image = picture(rest);
+    check(!entry.preview && image.service === entry.id && !names.has(image.file));
+    names.add(image.file);
+    edition ??= image;
+    check(image.revision === edition.revision && image.version === edition.version);
+    return { ...image, alt: localized(alt, 320) };
+  });
+}

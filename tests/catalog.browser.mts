@@ -79,18 +79,38 @@ test('catalog build follows public state, independent ordering and display prefe
       const imageUrl =
         'https://motion-cdn.snkisk.com/motion/hello/1.0.0/' + preview.revision + '/preview.png';
       let snapshot: unknown = catalog;
+      const photos = Array.from({ length: 4 }, (_, i) => ({
+        ...preview, file: 'frame' + i + '.png', alt: { ja: '画面' + i, en: 'Screen ' + i },
+      }));
+      const listing = { ...catalog, epoch: 7, items: [work], reel: [] };
+      const galleryUrl = feed.replace('/v1/', '/v2/');
+      const photoUrls = photos.map((item) => imageUrl.replace('preview.png', item.file));
+      let frameHold: Promise<void> | undefined;
+      let galleryHold: Promise<void> | undefined;
       let images = 0;
       let reads = 0;
       let hold: Promise<void> | undefined;
       await page.route('**/*', async (route) => {
         const request = route.request();
         if (new URL(request.url()).origin === origin) return route.continue();
-        if (request.url() !== feed && request.url() !== imageUrl) return route.abort();
+        if (request.url() === galleryUrl) {
+          const valid = snapshot === listing;
+          const epoch = listing.epoch;
+          if (galleryHold) await galleryHold;
+          return route.fulfill({
+            status: valid ? 200 : 503,
+            body: JSON.stringify({ ...listing, epoch, schemaVersion: 2, items: [{ ...work, gallery: photos }] }),
+            contentType: 'application/json',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+          });
+        }
+        if (![feed, imageUrl, ...photoUrls].includes(request.url())) return route.abort();
         const headers = await request.allHeaders();
         if (headers['referer'] || headers['cookie'] || request.method() !== 'GET')
           errors.push('unexpected metadata');
-        if (request.url() === imageUrl) {
+        if (request.url() === imageUrl || photoUrls.includes(request.url())) {
           images++;
+          if (frameHold) await frameHold;
           return route.fulfill({
             body: png,
             contentType: 'image/png',
@@ -218,6 +238,43 @@ test('catalog build follows public state, independent ordering and display prefe
         }),
         'expanded link must remain inside its row',
       );
+      assert.equal(await image.count(), 0);
+      snapshot = listing;
+      await refresh();
+      await page.locator('ol li > div > div > div').last().scrollIntoViewIfNeeded();
+      await image.nth(3).waitFor({ state: 'attached' });
+      assert.deepEqual(await image.evaluateAll((nodes) => nodes.map((el) => el.getAttribute('alt'))),
+        photos.map((photo) => photo.alt.en));
+      await check('gallery');
+      await page.getByLabel('Language').selectOption('ja');
+      await page.getByAltText('画面3').waitFor({ state: 'attached' });
+      assert.equal(images, 6);
+      let releaseGallery: (() => void) | undefined;
+      galleryHold = new Promise<void>((resolve) => { releaseGallery = resolve; });
+      const pendingGallery = page.waitForRequest(galleryUrl);
+      await refresh();
+      await pendingGallery;
+      snapshot = { ...listing, epoch: 8, items: [] };
+      await refresh();
+      await links.first().waitFor({ state: 'detached' });
+      releaseGallery?.();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await image.count(), 0);
+      assert.equal(images, 6);
+      galleryHold = undefined;
+      let releaseFrames: (() => void) | undefined;
+      frameHold = new Promise<void>((resolve) => { releaseFrames = resolve; });
+      listing.epoch = 9;
+      snapshot = listing;
+      const pendingFrame = page.waitForRequest((req) => photoUrls.includes(req.url()));
+      await refresh();
+      await page.locator('ol li > div > div > div').last().scrollIntoViewIfNeeded();
+      await pendingFrame;
+      snapshot = { ...listing, epoch: 10, items: [second] };
+      await refresh();
+      await page.getByRole('link', { name: second.name.ja }).waitFor();
+      releaseFrames?.();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.equal(await image.count(), 0);
       assert.deepEqual(errors, []);
       await page.close();

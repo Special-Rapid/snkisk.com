@@ -42,7 +42,7 @@ async function load(source: ImageReference, signal: AbortSignal) {
 }
 
 /** Key this component by the whole approved image reference so a replacement never inherits a URL. */
-export default function Preview({ source }: { source: ImageReference }) {
+export default function Preview({ source, alt = '' }: { source: ImageReference; alt?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string>();
   const [initial] = useState(source);
@@ -75,7 +75,7 @@ export default function Preview({ source }: { source: ImageReference }) {
   }, [initial]);
   return (
     <div className={styles['preview']} ref={container}>
-      {url && <img alt="" src={url} onError={() => setUrl(undefined)} />}
+      {url && <img alt={alt} src={url} onError={() => setUrl(undefined)} />}
     </div>
   );
 }
