@@ -46,25 +46,37 @@ async function load(source: ImageReference, signal: AbortSignal) {
 export default function Preview({ source, alt = '' }: { source: ImageReference; alt?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [initial] = useState(source);
   useEffect(() => {
     const element = container.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
+    if (!element) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setFailed(true);
+      return;
+    }
+    const fail = () => {
+      if (element.isConnected) updateList(element.closest('ol'), () => setFailed(true));
+    };
     const controller = new AbortController();
     let objectUrl: string | undefined;
     let timeout: number | undefined;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting) || controller.signal.aborted) return;
       observer.disconnect();
-      timeout = window.setTimeout(() => controller.abort(), 8000);
+      timeout = window.setTimeout(() => {
+        controller.abort();
+        fail();
+      }, 8000);
       void load(initial, controller.signal)
         .then((blob) => {
-          if (!blob || controller.signal.aborted) return;
+          if (controller.signal.aborted) return;
+          if (!blob) return fail();
           objectUrl = URL.createObjectURL(blob);
           setUrl(objectUrl);
         })
-        .catch(() => undefined)
+        .catch(() => { if (!controller.signal.aborted) fail(); })
         .finally(() => window.clearTimeout(timeout));
     });
     observer.observe(element);
@@ -75,6 +87,7 @@ export default function Preview({ source, alt = '' }: { source: ImageReference; 
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [initial]);
+  if (failed) return null;
   return (
     <div className={styles['preview']} ref={container}>
       {url && (
@@ -83,7 +96,7 @@ export default function Preview({ source, alt = '' }: { source: ImageReference; 
           src={url}
           style={loaded ? undefined : { display: 'none' }}
           onLoad={(event) => updateList(event.currentTarget.closest('ol'), () => setLoaded(true))}
-          onError={(event) => updateList(event.currentTarget.closest('ol'), () => setUrl(undefined))}
+          onError={(event) => updateList(event.currentTarget.closest('ol'), () => setFailed(true))}
         />
       )}
     </div>
