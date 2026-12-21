@@ -3,7 +3,7 @@ import { useMedia } from '../components/motion-led/preferences';
 import { readGalleries } from './gallery';
 import Preview from './Preview';
 import { useCallback, createElement, useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { updateList } from './focus';
 import { usePreferences, savePreference } from '../components/motion-led/preferences';
 import { createCatalogDecoder, type Catalog } from './index';
 import site from '../App.module.css';
@@ -88,7 +88,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
       epoch = next?.epoch;
       const focused = document.activeElement;
       const inside = list.current?.contains(focused) || reel.current?.contains(focused);
-      flushSync(() => {
+      updateList(list.current, () => {
         if (changed) setGalleries(undefined);
         setInitial(false);
         if (first && next && !initialHash && !matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -107,15 +107,15 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
       pending = controller;
       const timeout = window.setTimeout(() => {
         controller.abort();
-        setGalleries(undefined);
+        updateList(list.current, () => setGalleries(undefined));
       }, 8000);
       timer = timeout;
       void readGalleries(next, controller.signal)
         .then((photos) => {
-          if (!controller.signal.aborted) setGalleries(photos);
+          if (!controller.signal.aborted) updateList(list.current, () => setGalleries(photos));
         })
         .catch(() => {
-          if (!controller.signal.aborted) setGalleries(undefined);
+          if (!controller.signal.aborted) updateList(list.current, () => setGalleries(undefined));
         })
         .finally(() => window.clearTimeout(timeout));
     });

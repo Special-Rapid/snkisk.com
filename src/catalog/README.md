@@ -15,3 +15,5 @@ After playback the static wordmark keeps the stage in place without retaining a 
 [Issue 89](https://github.com/Special-Rapid/snkisk.com/issues/89) keeps the v1 subscription authoritative. For a nonempty listing, read the optional v2 catalog and require its epoch, works, reel and transitions to match the decoded listing. On a new epoch, withdrawal or failed gallery read, remove obsolete images. An unavailable gallery leaves the descriptions, links and legacy preview usable.
 
 The list renders up to four images in publication order with localized alternatives. They inherit the existing appearance and language preferences, fit one or two columns, and need no animation. Verify delayed withdrawal, desktop and narrow layouts, enlarged text and language changes with the catalog browser tests before enabling the entry.
+
+When a catalog update or a decoded image changes the layout, keep the previously visible focused link in view. A removed item returns focus to the index heading. Scrolling away while an image loads leaves the reader at their chosen position.
