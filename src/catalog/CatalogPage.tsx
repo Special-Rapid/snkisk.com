@@ -53,7 +53,8 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
   const { locale, resolvedTheme } = prefs;
   const text = messages[locale];
   const [feed, setFeed] = useState<Catalog | null>();
-  const [galleries, setGalleries] = useState<Awaited<ReturnType<typeof readGalleries>>>();
+  // Only the first pending request for an edition reserves space. A failed response releases it.
+  const [galleries, setGalleries] = useState<Awaited<ReturnType<typeof readGalleries>> | null>();
   const [decode] = useState(createCatalogDecoder);
   const subscription = useRef<Subscription | null>(null);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
@@ -107,7 +108,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
       pending = controller;
       const timeout = window.setTimeout(() => {
         controller.abort();
-        updateList(list.current, () => setGalleries(undefined));
+        updateList(list.current, () => setGalleries(null));
       }, 8000);
       timer = timeout;
       void readGalleries(next, controller.signal)
@@ -115,7 +116,7 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
           if (!controller.signal.aborted) updateList(list.current, () => setGalleries(photos));
         })
         .catch(() => {
-          if (!controller.signal.aborted) updateList(list.current, () => setGalleries(undefined));
+          if (!controller.signal.aborted) updateList(list.current, () => setGalleries(null));
         })
         .finally(() => window.clearTimeout(timeout));
     });
@@ -223,9 +224,9 @@ export default function CatalogPage({ observe }: { observe: Observe }) {
                 </h2>
                 <div>
                   <p>{item.description[locale]}</p>
-                  {galleries?.has(item.id) && (
-                    <div className={styles['gallery']}>
-                      {galleries.get(item.id)?.map(({ alt, ...source }) => (
+                  {!item.preview && (galleries === undefined || galleries?.has(item.id)) && (
+                    <div className={styles['gallery']} data-pending={galleries === undefined || undefined}>
+                      {galleries?.get(item.id)?.map(({ alt, ...source }) => (
                         <Preview key={JSON.stringify(source)} source={source} alt={alt[locale]} />
                       ))}
                     </div>
