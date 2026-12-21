@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { updateList } from './focus';
 import type { Catalog } from './index';
 import styles from './CatalogPage.module.css';
 
@@ -45,6 +46,7 @@ async function load(source: ImageReference, signal: AbortSignal) {
 export default function Preview({ source, alt = '' }: { source: ImageReference; alt?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string>();
+  const [loaded, setLoaded] = useState(false);
   const [initial] = useState(source);
   useEffect(() => {
     const element = container.current;
@@ -75,7 +77,15 @@ export default function Preview({ source, alt = '' }: { source: ImageReference; 
   }, [initial]);
   return (
     <div className={styles['preview']} ref={container}>
-      {url && <img alt={alt} src={url} onError={() => setUrl(undefined)} />}
+      {url && (
+        <img
+          alt={alt}
+          src={url}
+          style={loaded ? undefined : { display: 'none' }}
+          onLoad={(event) => updateList(event.currentTarget.closest('ol'), () => setLoaded(true))}
+          onError={(event) => updateList(event.currentTarget.closest('ol'), () => setUrl(undefined))}
+        />
+      )}
     </div>
   );
 }

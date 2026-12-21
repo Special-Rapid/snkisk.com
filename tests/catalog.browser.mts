@@ -276,6 +276,25 @@ test('catalog build follows public state, independent ordering and display prefe
       releaseFrames?.();
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.equal(await image.count(), 0);
+
+      // A publication above the focused link must not leave keyboard users off screen.
+      const studio = page.locator('#studio-title a');
+      await studio.focus();
+      const tall = { ...work, description: { ...work.description, ja: work.description.ja.repeat(48) } };
+      snapshot = { ...listing, epoch: 11, items: [tall, second] };
+      await refresh();
+      await page.locator('#hello-title').waitFor();
+      const inView = () => studio.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el === document.activeElement && rect.top >= 0 && rect.bottom <= innerHeight;
+      });
+      assert.ok(await inView());
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      assert.equal(await inView(), false);
+      snapshot = { ...listing, epoch: 12, items: [{ ...tall, name: second.name }, second] };
+      await refresh();
+      await page.locator('#hello-title').getByText(second.name.ja).waitFor();
+      assert.ok(await studio.evaluate((el) => el === document.activeElement && scrollY === 0));
       assert.deepEqual(errors, []);
       await page.close();
     }
