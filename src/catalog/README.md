@@ -17,3 +17,5 @@ After playback the static wordmark keeps the stage in place without retaining a 
 The list renders up to four images in publication order with localized alternatives. They inherit the existing appearance and language preferences, fit one or two columns, and need no animation. Verify delayed withdrawal, desktop and narrow layouts, enlarged text and language changes with the catalog browser tests before enabling the entry.
 
 When a catalog update or a decoded image changes the layout, keep the previously visible focused link in view. A removed item returns focus to the index heading. Scrolling away while an image loads leaves the reader at their chosen position.
+
+Each work reserves one media area while the optional gallery is pending. A verified gallery shares that area across up to four images without cropping. Empty or unavailable gallery metadata releases the reservation. The service links remain usable throughout.

@@ -214,6 +214,7 @@ test('catalog build follows public state, independent ordering and display prefe
       await fetched;
       await image.waitFor({ state: 'detached' });
       assert.equal(images, 2);
+      await page.locator('ol li > div > div').waitFor({ state: 'detached' });
       await page.addStyleTag({ content: 'html {font-size:200% !important}' });
       snapshot = {
         ...catalog,
@@ -239,10 +240,28 @@ test('catalog build follows public state, independent ordering and display prefe
         'expanded link must remain inside its row',
       );
       assert.equal(await image.count(), 0);
+      // The text and link must be usable before either the gallery or its images arrive.
+      let sendMetadata: (() => void) | undefined;
+      let sendPixels: (() => void) | undefined;
+      galleryHold = new Promise<void>((resolve) => { sendMetadata = resolve; });
+      frameHold = new Promise<void>((resolve) => { sendPixels = resolve; });
+      const metadataRequest = page.waitForRequest(galleryUrl);
       snapshot = listing;
       await refresh();
+      await metadataRequest;
+      await page.getByRole('link', { name: work.name.en }).waitFor();
+      const rowHeight = () => page.locator('ol li').first().evaluate((row) => row.getBoundingClientRect().height);
+      const reserved = await rowHeight();
+      const imageRequest = page.waitForRequest((req) => photoUrls.includes(req.url()));
+      sendMetadata?.();
+      galleryHold = undefined;
       await page.locator('ol li > div > div > div').last().scrollIntoViewIfNeeded();
-      await image.nth(3).waitFor({ state: 'attached' });
+      await imageRequest;
+      assert.equal(await rowHeight(), reserved);
+      sendPixels?.();
+      frameHold = undefined;
+      await image.nth(3).waitFor({ state: 'visible' });
+      assert.equal(await rowHeight(), reserved);
       assert.deepEqual(await image.evaluateAll((nodes) => nodes.map((el) => el.getAttribute('alt'))),
         photos.map((photo) => photo.alt.en));
       await check('gallery');
