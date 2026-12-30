@@ -1,3 +1,4 @@
+import { projects } from '../server/projects.mts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCatalogDecoder } from '../src/catalog/index.ts';
@@ -83,4 +84,63 @@ test('gallery metadata must describe the exact current listing, order and revisi
     [{ ...frame, file: '../escape.png' }], [{ ...frame, alt: { ...name, en: ' ' } }],
     [frame, { ...frame, file: 'two.png', revision: 'b'.repeat(64) }],
   ]) assert.throws(() => galleriesFor(current, { ...v2, items: [{ ...plain, gallery }, animated] }));
+});
+
+test('the script-free service list reads only the public feed and escapes the rendered values', async () => {
+  let calls = 0;
+  const request = new Request('https://example.invalid/projects?theme=dark', {
+    headers: { 'accept-language': 'fr, en-GB;q=0.9, ja;q=0.5' },
+  });
+  const response = await projects(request, async (url, init) => {
+    calls++;
+    assert.equal(url, 'https://motion-cdn.snkisk.com/v1/catalog.json');
+    assert.equal(init?.credentials, 'omit');
+    assert.equal(init?.cache, 'no-store');
+    assert.equal(init?.redirect, 'manual');
+    assert.equal(init?.headers, undefined);
+    return Response.json({ ...data, items: [other, { ...work, name: { ja: '例', en: 'A & "B"' } }] });
+  });
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('content-language'), 'en');
+  const html = await response.text();
+  assert.match(html, /data-theme="dark"/);
+  assert.match(html, /A &amp; &quot;B&quot;/);
+  assert.ok(html.indexOf(other.url) >= 0 && html.indexOf(other.url) < html.indexOf(work.url));
+  assert.doesNotMatch(html, /<script/i);
+});
+
+test('withdrawn, invalid or inconsistent publications leave no stale links', async () => {
+  const request = new Request('https://example.invalid/projects?lang=ja');
+  const empty = { ...data, epoch: 2, items: [], reel: [], transitions: [] };
+  const withdrawn = await projects(request, async () => Response.json(empty));
+  assert.equal(withdrawn.status, 200);
+  assert.match(await withdrawn.text(), /掲載中のサービスはありません/);
+  for (const second of [
+    () => Response.json(empty),
+    () => Response.json({ ...data, items: [{ ...other, url: 'javascript:invalid' }, work] }),
+    () => new Response('x'.repeat(262145), { headers: { 'content-type': 'application/json' } }),
+    () => Response.redirect('https://example.invalid/'),
+    () => new Response(null, { status: 503 }),
+    () => { throw Error('offline'); },
+  ]) {
+    let calls = 0;
+    const result = await projects(request, async () => ++calls === 1 ? Response.json(data) : second());
+    assert.equal(result.status, 503);
+    const body = await result.text();
+    assert.match(body, /再読み込み/);
+    assert.doesNotMatch(body, /href="https:|<ol>/);
+  }
+});
+
+test('only GET and HEAD on the exact projects path may query the catalog', async () => {
+  let calls = 0;
+  const read = async () => { calls++; return Response.json(data); };
+  for (const [path, method, status] of [['/projects/', 'GET', 404], ['/projects', 'POST', 405], ['/projects', 'HEAD', 200]] as const) {
+    const result = await projects(new Request('https://example.invalid' + path, { method }), read);
+    assert.equal(result.status, status);
+    assert.equal(await result.text(), '');
+  }
+  assert.equal(calls, 2);
 });
