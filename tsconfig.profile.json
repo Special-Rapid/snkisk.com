@@ -27,6 +27,7 @@
     "shared/profile/admin.mts",
     "shared/profile/timeline.mts",
     "workers/profile-digest/index.mts",
+    "functions/projects.ts",
     "functions/profile/index.ts",
     "functions/profile/[[path]].ts",
     "server/profile/auth.mts",

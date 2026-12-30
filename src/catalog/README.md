@@ -19,3 +19,21 @@ The list renders up to four images in publication order with localized alternati
 When a catalog update or a decoded image changes the layout, keep the previously visible focused link in view. A removed item returns focus to the index heading. Scrolling away while an image loads leaves the reader at their chosen position.
 
 Each work reserves one media area while the optional gallery is pending. A verified gallery shares that area across up to four images without cropping. Empty or unavailable gallery metadata releases the reservation. The service links remain usable throughout.
+
+## Script-free service list
+
+Both home builds expose a link to `/projects` inside `noscript`. Only that route
+runs the list function. GET and HEAD check the public v1 feed twice within one
+1.5-second deadline. Each response must fit in 256 KiB, pass the catalog decoder
+and match the other response. Redirects are rejected. An empty list is valid.
+Availability or consistency failures return 503 with a retry link and no service
+links. Neither response is cached by this handler.
+
+The initial language follows Accept-Language with Japanese as the fallback.
+Language and appearance choices persist in the page URL, including on reload.
+Without scripts the page cannot read the home page's local storage. An open
+page reflects changes on reload. If the publisher serves the same older snapshot
+twice, this stateless page cannot detect that rollback.
+
+Run `npm test` for the response contract. Use a local Pages runtime to check
+the compiled route and both home builds before release.
