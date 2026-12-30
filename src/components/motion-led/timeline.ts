@@ -7,12 +7,17 @@ const STORY_HOME_AT = 16600;
 const BEATS = [[0, 0], [758, 1200], [1192, 2300], [3232, 5600], [3699, 6800], [5986, 10300], [6435, 11400], [7829, 13590], [8279, 16000], [HOME_AT, STORY_HOME_AT], [DURATION, STORY_DURATION]] as const;
 /** Authored story intervals after the motion settles and before the next movement. */
 export const READING_HOLDS = { go: [1200, 2300], legitils: [5600, 6800], minecraft: [10300, 11400], hensyoku: [13590, 16000] } as const;
-const rates = BEATS.slice(1).map(([clock, story], i) => (story - BEATS[i][1]) / (clock - BEATS[i][0]));
-const beatRate = (i: number) => i === 0 ? rates[0] : i === BEATS.length - 1 ? rates[rates.length - 1] : 2 * rates[i - 1] * rates[i] / (rates[i - 1] + rates[i]);
+function at<T>(values: readonly T[], index: number): T {
+  const value = values[index];
+  if (value === undefined) throw new RangeError('Missing timeline value');
+  return value;
+}
+const rates = BEATS.slice(1).map(([clock, story], i) => (story - at(BEATS, i)[1]) / (clock - at(BEATS, i)[0]));
+const beatRate = (i: number) => i === 0 ? at(rates, 0) : i === BEATS.length - 1 ? at(rates, rates.length - 1) : 2 * at(rates, i - 1) * at(rates, i) / (at(rates, i - 1) + at(rates, i));
 export function storyTime(clock: number) {
   const t = Math.max(0, Math.min(DURATION, clock));
   for (let i = 1; i < BEATS.length; i++) {
-    const [start, storyStart] = BEATS[i - 1], [end, storyEnd] = BEATS[i];
+    const [start, storyStart] = at(BEATS, i - 1), [end, storyEnd] = at(BEATS, i);
     if (t <= end) {
       const duration = end - start, u = (t - start) / duration, u2 = u * u, u3 = u2 * u;
       return (2*u3 - 3*u2 + 1)*storyStart + (u3 - 2*u2 + u)*duration*beatRate(i - 1)
@@ -50,7 +55,7 @@ export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const mixColour = (a: string, b: string, t: number) => {
   const parse = (s: string) => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
   const left = parse(a), right = parse(b);
-  return `rgb(${left.map((v, i) => Math.round(mix(v, right[i], t))).join(',')})`;
+  return `rgb(${left.map((v, i) => Math.round(mix(v, at(right, i), t))).join(',')})`;
 };
 export const FILM = {
   paper: '#fffdf8', ink: '#152033', route: '#0657ef', routeAlt: '#3d078c', cyan: '#00d4ee',
@@ -85,7 +90,7 @@ export function pose(inputTime: number, height = 620) {
   const block: Shape = { x: portrait ? 550 : 820, y: blockY, w: blockSize, h: blockSize, radius: 9, angle: -10 };
   let core = tweenShape(pill, disc, expand);
   core = tweenShape(core, block, square);
-  const cores = [FILM.route, FILM.flagShape, FILM.blockFace, FILM.paletteFace];
+  const cores = [FILM.route, FILM.flagShape, FILM.blockFace, FILM.paletteFace] as const;
   let coreFill: string = mixColour(cores[0], cores[1], expand);
   coreFill = mixColourString(coreFill, cores[2], square);
   coreFill = mixColourString(coreFill, cores[3], palette);
@@ -125,7 +130,7 @@ export function pose(inputTime: number, height = 620) {
     };
     return { ...tweenShape(p, destination, palette), opacity: split, screen: ease(time, 12600 + i * 130, 13200 + i * 130) };
   });
-  const printhead = parts[0];
+  const printhead = at(parts, 0);
   const projectedHalf = (Math.abs(Math.cos(printhead.angle*Math.PI/180))*printhead.w + Math.abs(Math.sin(printhead.angle*Math.PI/180))*printhead.h) / 2;
   const blockRevealEdge = time < (portrait ? 8350 : 8550) ? printhead.x - projectedHalf : portrait ? 110 - projectedHalf : 8;
   const camera = Math.sin(expand * Math.PI);
@@ -148,9 +153,10 @@ export function pose(inputTime: number, height = 620) {
   };
 }
 function mixColourString(a: string, b: string, t: number) {
-  const values = a.startsWith('#') ? [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)) : a.match(/[\d.]+/g)!.map(Number);
+  const values = a.startsWith('#') ? [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)) : a.match(/[\d.]+/g)?.map(Number);
+  if (!values) throw new Error("Invalid film colour");
   const target = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
-  return `rgb(${values.map((v, i) => Math.round(mix(v, target[i], t))).join(',')})`;
+  return `rgb(${values.map((v, i) => Math.round(mix(v, at(target, i), t))).join(',')})`;
 }
 
 /** Display roles are authored in film viewBox units, separate from utility UI typography. */

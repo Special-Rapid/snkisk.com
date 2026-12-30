@@ -1,0 +1,6 @@
+{
+  "project": "tsconfig.node.json",
+  "type": "NonNullable<typeof import('./vite.config').default['build']>['copyPublicDir']",
+  "accept": "false",
+  "reject": "null"
+}

@@ -1,0 +1,37 @@
+# Personal profile
+
+[Issue #36](https://github.com/Special-Rapid/snkisk.com/issues/36) adds a standalone Pages Function at `/profile` and an owner editor at `/profile/admin`. The admin API is at `/profile/admin/api`. Vite explicitly emits `_routes.json` and the isolated `/profile-assets/` files. Portfolio scripts and admin assets are absent from the public profile response.
+
+## Data and publication
+
+`PROFILE_DB` holds one authoritative record. Migration `migrations/profile/0001_profile.sql` creates revision zero with no public document. The editor suggests the requested image URL, which can be used as-is, changed to another HTTPS URL, or cleared. When someone explicitly publishes through the preview dialog, a conditional SQL update writes the profile and all ordered links at once. Stale editors must reload the current version before replacing it. Retrying an identical update acknowledges success when that update remains current. Hidden links are kept for editing and excluded from public HTML. Image URLs are loaded directly by the viewer's browser without a proxy.
+
+The preview and public profile share compact portrait, heading and link styles. Each visible row shows its title and full destination URL. All public links, including the share and footer URLs, open in a new tab without an opener or referrer ([#42](https://github.com/Special-Rapid/snkisk.com/issues/42)). Only the public version navigates ([#40](https://github.com/Special-Rapid/snkisk.com/issues/40)).
+
+The server sends no-store and noindex for all profile responses. The QR is generated in the function for `https://snkisk.com/profile`. Public links and the share disclosure work with scripts disabled. The portrait uses the configured URL. The decorative background is a 1024×1536 WebP generated for the visual reference and served from the profile asset path. The share and destination glyphs use the editable Lucide 1.90.0 SVG assets in that same directory, with their license beside this README. The editor requires JavaScript. The HTTP request language selects Japanese or English by base language, with Japanese fallback. Both locales use LTR. The browser follows the system theme through CSS and matching browser-chrome metadata. The profile and editor offer no in-page language or theme selectors or saved overrides.
+
+## Environment configuration and release
+
+Set `PROFILE_DB`, `PROFILE_ACCESS_ISSUER` and `PROFILE_ACCESS_AUDIENCE` separately for preview and production in Cloudflare Pages project settings. The Git integration uses those settings to deploy `dist` and the repository-root `functions/` directory. Keep a deployable Wrangler configuration out of the repository root because Pages would use it in place of the environment settings. Keep the Pages runtime compatibility date at `2026-07-28` unless a tested runtime update requires a change. Use the Access team issuer origin and the audience of a dedicated application with an owner-only Allow policy. Cover the editor path and its descendant API on the intended hostname. Use a distinct Access application for preview when testing it, and a distinct D1 there. The application independently validates identity tokens and denies requests that lack a suitable assertion. Keep private identity and account configuration out of public issue text and source control.
+
+After approval, provision and migrate each designated D1, verify the effective bindings and Access paths, and deploy the reviewed commit. Test anonymous denial directly on the custom domain and any Pages alias. Then sign in as the authorized administrator, use preview, publish owner-approved content, and confirm the public response only shows the selected information. Verify the canonical share URL and the portfolio redirects. A deployment rollback leaves the D1 snapshot intact, so preserving or restoring data is a separate action. Do not drop the table when reverting the feature.
+
+The core tests run with `npm run test:profile`. Playwright exercises the browser against a local fixture with a temporary SQLite database and a synthetic signing key. `npm run test:browser` runs the profile and portfolio browser suites. For Pages runtime routing checks, use `wrangler pages dev dist --compatibility-date 2026-07-28` with an explicitly local D1 binding and apply the migration to that same persisted local store first.
+
+## Recent posts ([#44](https://github.com/Special-Rapid/snkisk.com/issues/44))
+
+Manual posts and link-optional announcements are part of the same revision as the profile. Times use JST and are for sorting, not scheduling. Removing all posts requires an explicit empty array. Older clients omitting saved posts get a conflict. Preview shows the manual draft. Public rendering adds articles from the configured owner's visible note RSS and the latest seven GitHub digests while the owner's GitHub link is visible. Manual posts take precedence by exact URL. Empty timelines keep the original single column. Public feeds are never written into the editor snapshot.
+
+Apply 0002_timeline.sql separately in each environment. The [scheduled Worker](../../workers/profile-digest/) owns daily generation. Missing optional sources must not break the profile. To roll back, stop the schedule and keep the tables. Preserve the post-aware save guard or suspend editing until restored.
+
+Only pages containing digests participate. Each page load randomly selects compact A or detailed B with equal probability. One signed, hour-limited random ticket counts at most one visible exposure and one GitHub digest click for that page. A click implies exposure. No cookie, IP, referrer or persistent visitor ID is recorded by this feature. The editor shows rolling 30-day page counts and click rates, not unique people. Reloads, bots and blocked JavaScript can bias the comparison. The scheduled job removes old samples. No automatic winner is chosen.
+
+## Recent post controls ([#49](https://github.com/Special-Rapid/snkisk.com/issues/49))
+
+The settings are draft fields in the existing admin form and take effect on Save and publish. The master switch hides all posts and stops automatic retrieval. The GitHub switch only affects generated digests. Its preference survives turning the master off. Previously saved posts and digests remain stored. Links are independent. Missing flags default to enabled. A revision-checked publication cannot omit a previously saved switch. No schema migration is required. Test the controls in Japanese and English, with keyboard and touch, light and dark system appearance, preview, cancellation and reload.
+
+[Digest controls](https://github.com/Special-Rapid/snkisk.com/issues/54) use the same omission guards. Disabling AI generation keeps saved digests visible. The layout defaults to randomized A/B assignment. Fixed A shows the summary card and fixed B lists repositories. Neither issues a measurement ticket. Previously issued randomized tickets remain valid for up to one hour.
+
+### [Digest presentation](https://github.com/Special-Rapid/snkisk.com/issues/56)
+
+A uses decorative pixel artwork, not measured activity. B shows three repository links and expands to reveal the rest. Only the owner's namespace and exact repeated labels before a colon are omitted. Existing records and destinations remain intact. The artwork and [GitHub mark from Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/github.svg) are SVG sources in public/profile-assets. Other source icons are inline in timeline.mjs. The build publishes the SVGs directly.

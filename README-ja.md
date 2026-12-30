@@ -27,7 +27,11 @@ npm run dev
 npm run build
 ```
 
-TypeScript の型検査と Vite のビルドを実行し、生成物は `dist/` に出力されます。専用の `test` script はありません。
+TypeScript の型検査と Vite のビルドを実行し、生成物は `dist/` に出力されます。
+
+## テスト
+
+`npm test` でモーションの時間制御を、`npm run test:profile` でプロフィールの公開処理とデータの扱いを検証します。Playwright の Chromium を入れた環境では、`npm run test:browser` で画面操作を検証できます。プロフィールのテストはローカルの SQLite と合成データを使います。独立したコンパイラ、型情報を利用する lint、ソース管理の規則は[型安全性の検査手順](.github/quality/README.md)を参照してください。
 
 ## デプロイ
 

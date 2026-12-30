@@ -106,10 +106,10 @@ export default function AuroraShader({ reduceMotion }: AuroraShaderProps) {
   }, [reduceMotion]);
 
   if (reduceMotion || !webglAvailable) {
-    return <div className={styles.staticAurora} aria-hidden="true" />;
+    return <div className={styles['staticAurora']} aria-hidden="true" />;
   }
 
-  return <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={styles['canvas']} aria-hidden="true" />;
 }
 
 function startRenderer(

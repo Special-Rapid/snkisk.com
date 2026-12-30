@@ -23,7 +23,7 @@
 .projectLink { overflow-wrap:anywhere; font-size:var(--text-project-link); letter-spacing:var(--tracking-link); max-width:100%; }
 .screenCard figcaption { max-width:calc(100% - 1.4rem); overflow-wrap:anywhere; }
 .sectionContent h2,.hensyokuIntro h2 { overflow-wrap:anywhere; font-size:var(--text-section); line-height:var(--leading-display); }
-.footer { flex-wrap:wrap; gap:var(--space-md); }
+.footer { align-items:center; flex-wrap:wrap; gap:var(--space-md); }
 .footer a { min-height:var(--target-size); display:inline-flex; align-items:center; }
 
 .hero h1 { overflow-wrap:anywhere; max-width:100%; }

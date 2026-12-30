@@ -7,6 +7,8 @@ import { copy, FILM_COPY, type Locale } from './copy';
 export default function FilmArt({ time, height = 620, locale }: { time: number; height?: number; locale: Locale }) {
   const p = pose(time, height), h = height, mobile = p.portrait;
   const text = copy[locale];
+  const printhead = p.parts[0];
+  if (!printhead) throw new RangeError('Missing printhead');
   const face = p.core;
   const artScale = mobile ? 1 : Math.min(1, h / 620);
   const role = (values: readonly [number,number]) => values[mobile ? 1 : 0] * artScale;
@@ -60,7 +62,7 @@ export default function FilmArt({ time, height = 620, locale }: { time: number; 
         <text x={mobile?120:65} y={h*(mobile?.4:.47)} fontSize={role(FILM_TYPE.flagWord)} fill={FILM.white}>{FILM_COPY.flagFirst}</text>
         <text x={mobile?350:480} y={h*(mobile?.64:.85)} fontSize={role(FILM_TYPE.flagWord)} fill={FILM.white}>{FILM_COPY.flagSecond}</text>
       </g>
-      <path d={`M ${p.blockRevealEdge} ${mobile ? h*.17 : p.parts[0].y+p.parts[0].h/2} V ${h*.88}`} stroke={FILM.orange} strokeWidth="4" opacity={p.blockType*(1-p.scribeReturn)} />
+      <path d={`M ${p.blockRevealEdge} ${mobile ? h*.17 : printhead.y+printhead.h/2} V ${h*.88}`} stroke={FILM.orange} strokeWidth="4" opacity={p.blockType*(1-p.scribeReturn)} />
       <g data-block-type="true" opacity={p.blockType} clipPath="url(#film-block-type)" transform={`translate(${-p.blockExit*1050} 0)`} style={display}>
         <text x="55" y={h*(mobile?.16:.23)} fontSize={blockSize(FILM_TYPE.projectLabel)} fill={FILM.ink} fontFamily={FILM.fontBody}>{FILM_COPY.minecraft}</text>
         <text x="55" y={h*(mobile?.3:.44)} fontSize={blockSize(FILM_TYPE.blockWord)} fill={FILM.ink}>{FILM_COPY.buildFirst}</text>

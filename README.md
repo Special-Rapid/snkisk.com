@@ -27,7 +27,11 @@ npm run dev
 npm run build
 ```
 
-This runs TypeScript type checking and the Vite build, writing the output to `dist/`. There is no dedicated `test` script.
+This runs TypeScript type checking and the Vite build, writing the output to `dist/`.
+
+## Tests
+
+Run `npm test` for the motion timeline and `npm run test:profile` for profile publication and data handling. With Playwright Chromium installed, run `npm run test:browser` for browser interactions. The profile tests use local SQLite and synthetic records. See the [type safety checks](.github/quality/README.md) for the separate compiler, typed lint and tracked source policy.
 
 ## Deploy
 

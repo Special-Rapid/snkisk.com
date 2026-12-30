@@ -52,6 +52,7 @@ function useShowreelCut(reduceMotion: boolean, onComplete: () => void) {
 
     const playCut = (cutIndex: number) => {
       const activeCut = SHOWREEL_CUTS[cutIndex];
+      if (!activeCut) throw new RangeError('Missing showreel cut');
       setCut(activeCut.id);
       setCycle(cutIndex);
 
@@ -61,7 +62,9 @@ function useShowreelCut(reduceMotion: boolean, onComplete: () => void) {
         return;
       }
 
-      const nextCut = SHOWREEL_CUTS[cutIndex + 1].id;
+      const following = SHOWREEL_CUTS[cutIndex + 1];
+      if (!following) throw new RangeError('Missing next cut');
+      const nextCut = following.id;
       const leadMs = reduceMotion ? 150 : EDITORIAL_SWITCH_MS;
       const transitionMs = reduceMotion ? 260 : EDITORIAL_TRANSITION_MS;
 
@@ -114,7 +117,9 @@ const MINECRAFT_BLOCK_TONES: MinecraftBlockTone[] = ['grass', 'deepslate', 'wate
 const MINECRAFT_BLOCK_COUNT = 5;
 
 function getMinecraftBlockTone(id: number): MinecraftBlockTone {
-  return MINECRAFT_BLOCK_TONES[id % MINECRAFT_BLOCK_TONES.length];
+  const tone = MINECRAFT_BLOCK_TONES[id % MINECRAFT_BLOCK_TONES.length];
+  if (tone === undefined) throw new RangeError('Missing block tone');
+  return tone;
 }
 
 function createMinecraftBlockSet(): MinecraftBlock[] {
@@ -130,7 +135,7 @@ const FLAG_EVENTS: FlagEvent[] = [
 
 function BrandMark({ small = false }: { small?: boolean }) {
   return (
-    <span className={`${styles.brandMark} ${small ? styles.brandMarkSmall : ''}`} aria-hidden="true">
+    <span className={`${styles['brandMark']} ${small ? styles['brandMarkSmall'] : ''}`} aria-hidden="true">
       <i />
       <i />
       <i />
@@ -141,9 +146,9 @@ function BrandMark({ small = false }: { small?: boolean }) {
 
 function BrandLockup() {
   return (
-    <div className={styles.brandLockup} aria-label="Legitils">
+    <div className={styles['brandLockup']} aria-label="Legitils">
       <BrandMark small />
-      <span className={styles.legitilsWord}>Legitils</span>
+      <span className={styles['legitilsWord']}>Legitils</span>
     </div>
   );
 }
@@ -158,27 +163,31 @@ const OPENING_WIPE_PARTICLES = Array.from({ length: 48 }, (_, index) => ({
   tone: index % 6 === 0 ? 'cyan' : index % 5 === 0 ? 'warm' : 'white',
 }));
 
+function wipeStyle(values: CSSProperties & Record<`--${string}`, string | number>) {
+  return values;
+}
+
 function OpeningDiagonalWipe({ reduceMotion }: { reduceMotion: boolean }) {
   return (
     <div
-      className={styles.openingWipe}
+      className={styles['openingWipe']}
       aria-hidden="true"
       data-reduced-motion={reduceMotion || undefined}
     >
       {/* Open with the same color band language that remains at the bottom of the first frame. */}
-      <div className={styles.openingWipeField}>
-        {[styles.openingWipeBlue, styles.openingWipeViolet, styles.openingWipePink, styles.openingWipeOrange].map((className, index) => (
-          <i className={`${styles.openingWipeBand} ${className}`} key={className} style={{ '--opening-index': index } as CSSProperties}>
+      <div className={styles['openingWipeField']}>
+        {[styles['openingWipeBlue'], styles['openingWipeViolet'], styles['openingWipePink'], styles['openingWipeOrange']].map((className, index) => (
+          <i className={`${styles['openingWipeBand']} ${className}`} key={className} style={wipeStyle({ '--opening-index': index })}>
             {/* Edge trails make the color bands feel like they cut through the frame, rather than simply cover it. */}
-            <i className={styles.openingWipeTrail} />
+            <i className={styles['openingWipeTrail']} />
           </i>
         ))}
-        <div className={styles.openingWipeParticles}>
+        <div className={styles['openingWipeParticles']}>
           {OPENING_WIPE_PARTICLES.map((particle) => (
             <i
-              className={`${styles.openingWipeParticle} ${styles[`openingWipeParticle${particle.tone[0].toUpperCase()}${particle.tone.slice(1)}`]}`}
+              className={`${styles['openingWipeParticle']} ${styles[`openingWipeParticle${particle.tone.charAt(0).toUpperCase()}${particle.tone.slice(1)}`]}`}
               key={particle.id}
-              style={{
+              style={wipeStyle({
                 '--particle-lane': `${particle.lane}%`,
                 '--particle-length': `${particle.length}rem`,
                 '--particle-delay': `${particle.delay}s`,
@@ -186,11 +195,11 @@ function OpeningDiagonalWipe({ reduceMotion }: { reduceMotion: boolean }) {
                 '--particle-opacity': particle.intensity === 'long' ? 0.68 : particle.intensity === 'soft' ? 0.5 : 0.92,
                 '--particle-blur': particle.intensity === 'long' ? '0.85rem' : particle.intensity === 'soft' ? '0.52rem' : '0.24rem',
                 '--particle-scale': particle.intensity === 'long' ? 2.1 : particle.intensity === 'soft' ? 1.6 : 1.2,
-              } as CSSProperties}
+              })}
             />
           ))}
         </div>
-        <i className={styles.openingWipeFlash} />
+        <i className={styles['openingWipeFlash']} />
       </div>
     </div>
   );
@@ -201,7 +210,7 @@ function OpeningCapsuleTransition({ reduceMotion }: { reduceMotion: boolean }) {
 
   return (
     <motion.div
-      className={styles.cutTransition}
+      className={styles['cutTransition']}
       aria-hidden="true"
       data-kind="capsule"
       initial={{ opacity: 1 }}
@@ -209,7 +218,7 @@ function OpeningCapsuleTransition({ reduceMotion }: { reduceMotion: boolean }) {
       transition={transition}
     >
       <motion.div
-        className={styles.transitionCapsule}
+        className={styles['transitionCapsule']}
         initial={{ scaleX: 0, scaleY: 0.38 }}
         animate={{ scaleX: [0, 1.18, 1.18], scaleY: [0.38, 1, 1], opacity: [1, 1, 0] }}
         transition={transition}
@@ -222,26 +231,26 @@ function MatchCutTransition({ transition, reduceMotion }: { transition: Intermed
   const kind = `${transition.from}-${transition.to}`;
 
   return (
-    <div className={styles.matchTransition} data-kind={kind} data-reduced-motion={reduceMotion || undefined} aria-hidden="true">
+    <div className={styles['matchTransition']} data-kind={kind} data-reduced-motion={reduceMotion || undefined} aria-hidden="true">
       {kind === 'links-legitils' ? (
-        <div className={styles.signalFlagTransition}>
-          <i className={styles.signalFlagLine} />
-          <i className={styles.signalFlagLineEcho} />
-          <b className={styles.signalFlagWord}>FLAG</b>
-          <span className={styles.signalFlagCorner} />
+        <div className={styles['signalFlagTransition']}>
+          <i className={styles['signalFlagLine']} />
+          <i className={styles['signalFlagLineEcho']} />
+          <b className={styles['signalFlagWord']}>FLAG</b>
+          <span className={styles['signalFlagCorner']} />
         </div>
       ) : null}
       {kind === 'legitils-minecraft' ? (
-        <div className={styles.routeBlockTransition}>
-          <span className={styles.routeBlockRails}>{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</span>
-          <span className={styles.routeBlockTiles}>{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
+        <div className={styles['routeBlockTransition']}>
+          <span className={styles['routeBlockRails']}>{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</span>
+          <span className={styles['routeBlockTiles']}>{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
         </div>
       ) : null}
       {kind === 'minecraft-hensyoku' ? (
-        <div className={styles.blockOrbitTransition}>
-          <span className={styles.blockOrbitTiles}>{Array.from({ length: 16 }, (_, index) => <i key={index} />)}</span>
-          <span className={styles.blockOrbitRing} />
-          <b className={styles.blockOrbitWord}>PALETTE</b>
+        <div className={styles['blockOrbitTransition']}>
+          <span className={styles['blockOrbitTiles']}>{Array.from({ length: 16 }, (_, index) => <i key={index} />)}</span>
+          <span className={styles['blockOrbitRing']} />
+          <b className={styles['blockOrbitWord']}>PALETTE</b>
         </div>
       ) : null}
     </div>
@@ -258,46 +267,46 @@ function MotionFrame({ className, children, label }: MotionFrameProps) {
 
 function LinkChapter() {
   return (
-    <MotionFrame className={`${styles.frame} ${styles.linkChapter}`} label="go.snkisk.com link service">
-      <div className={styles.linkTopBand} />
-      <div className={styles.linkBottomBands} />
-      <div className={styles.linkDecorLine} />
-      <h2 className={styles.linkTitle}>
-        <span className={styles.linkTitleFirst}>ONE LINK</span>
+    <MotionFrame className={`${styles['frame']} ${styles['linkChapter']}`} label="go.snkisk.com link service">
+      <div className={styles['linkTopBand']} />
+      <div className={styles['linkBottomBands']} />
+      <div className={styles['linkDecorLine']} />
+      <h2 className={styles['linkTitle']}>
+        <span className={styles['linkTitleFirst']}>ONE LINK</span>
         <span>/ MANY WAYS</span>
       </h2>
 
-      <div className={styles.routeStage}>
+      <div className={styles['routeStage']}>
         {/* The route label is the single source; the lines visibly branch into separate destinations. */}
-        <a href="https://go.snkisk.com/" className={styles.routeLabel}>go.snkisk.com</a>
-        <span className={`${styles.routeLine} ${styles.routeLineLime}`} />
-        <span className={`${styles.routeLine} ${styles.routeLineBlue}`} />
-        <span className={`${styles.routeLine} ${styles.routeLinePink}`} />
-        <span className={`${styles.routeNode} ${styles.routeNodeLime}`} />
-        <span className={`${styles.routeNode} ${styles.routeNodeBlue}`} />
-        <span className={`${styles.routeNode} ${styles.routeNodePink}`} />
+        <a href="https://go.snkisk.com/" className={styles['routeLabel']}>go.snkisk.com</a>
+        <span className={`${styles['routeLine']} ${styles['routeLineLime']}`} />
+        <span className={`${styles['routeLine']} ${styles['routeLineBlue']}`} />
+        <span className={`${styles['routeLine']} ${styles['routeLinePink']}`} />
+        <span className={`${styles['routeNode']} ${styles['routeNodeLime']}`} />
+        <span className={`${styles['routeNode']} ${styles['routeNodeBlue']}`} />
+        <span className={`${styles['routeNode']} ${styles['routeNodePink']}`} />
       </div>
-      <p className={styles.linkCaption}>A single route. A deliberately simple handoff.</p>
+      <p className={styles['linkCaption']}>A single route. A deliberately simple handoff.</p>
     </MotionFrame>
   );
 }
 
 function FlagChatDemo() {
   return (
-    <div className={styles.flagChat} aria-label="Animated Legitils flag notification demo">
+    <div className={styles['flagChat']} aria-label="Animated Legitils flag notification demo">
       {FLAG_EVENTS.map((event, index) => (
         <div
           key={`${event.player}-${event.violation}`}
-          className={`${styles.flagRow} ${index === 0 ? styles.flagRowLead : ''}`}
+          className={`${styles['flagRow']} ${index === 0 ? styles['flagRowLead'] : ''}`}
         >
           <BrandMark small />
-          <p className={styles.pixelChat}>
-            <span className={styles.chatBracket}>[</span><span className={styles.chatLegitils}>Legitils</span><span className={styles.chatBracket}>]</span>
-            {' '}<span className={`${styles.chatTeam} ${styles[`team${event.team[0].toUpperCase()}${event.team.slice(1)}`]}`}>{event.code}</span>
-            {' '}<span className={styles.chatPlayer}>{event.player}</span>
-            {' '}<span className={styles.chatFlagged}>flagged</span>
-            {' '}<span className={`${styles.chatViolation} ${styles[`violation${event.violation}`]}`}>{event.violation}</span>
-            {' '}<span className={styles.chatSeparator}>|</span>{' '}<span className={styles.chatWdr}>[WDR]</span>
+          <p className={styles['pixelChat']}>
+            <span className={styles['chatBracket']}>[</span><span className={styles['chatLegitils']}>Legitils</span><span className={styles['chatBracket']}>]</span>
+            {' '}<span className={`${styles['chatTeam']} ${styles[`team${event.team.charAt(0).toUpperCase()}${event.team.slice(1)}`]}`}>{event.code}</span>
+            {' '}<span className={styles['chatPlayer']}>{event.player}</span>
+            {' '}<span className={styles['chatFlagged']}>flagged</span>
+            {' '}<span className={`${styles['chatViolation']} ${styles[`violation${event.violation}`]}`}>{event.violation}</span>
+            {' '}<span className={styles['chatSeparator']}>|</span>{' '}<span className={styles['chatWdr']}>[WDR]</span>
           </p>
         </div>
       ))}
@@ -307,18 +316,18 @@ function FlagChatDemo() {
 
 function LegitilsChapter() {
   return (
-    <MotionFrame className={`${styles.frame} ${styles.legitilsChapter}`} label="Legitils notification demo">
-      <div className={styles.flagNoise} />
-      <div className={styles.flagDisc} />
-      <div className={styles.flagTraces} />
+    <MotionFrame className={`${styles['frame']} ${styles['legitilsChapter']}`} label="Legitils notification demo">
+      <div className={styles['flagNoise']} />
+      <div className={styles['flagDisc']} />
+      <div className={styles['flagTraces']} />
       <BrandLockup />
-      <span className={styles.timecode}>00:00:01:12&nbsp;&nbsp;&nbsp;›››</span>
-      <h2 className={styles.flagTitle}>
+      <span className={styles['timecode']}>00:00:01:12&nbsp;&nbsp;&nbsp;›››</span>
+      <h2 className={styles['flagTitle']}>
         <span>FLAG</span>
         <span>NOW</span>
       </h2>
       <FlagChatDemo />
-      <div className={styles.flagFooter}>
+      <div className={styles['flagFooter']}>
         <span>LIVE SIGNAL / BED WARS</span>
         <span>FAIR PLAY, SMART AWARENESS</span>
       </div>
@@ -328,7 +337,7 @@ function LegitilsChapter() {
 
 function MinecraftMark() {
   return (
-    <span className={styles.minecraftMark} aria-hidden="true">
+    <span className={styles['minecraftMark']} aria-hidden="true">
       <i />
       <i />
       <i />
@@ -340,13 +349,13 @@ function MinecraftBlockQueue() {
   const blocks = createMinecraftBlockSet();
 
   return (
-    <div className={styles.minecraftBlockStage} aria-hidden="true">
+    <div className={styles['minecraftBlockStage']} aria-hidden="true">
       {blocks.map((block) => (
           <div
-            className={`${styles.minecraftBlock} ${styles[`minecraftBlock${block.tone[0].toUpperCase()}${block.tone.slice(1)}`]}`}
+            className={`${styles['minecraftBlock']} ${styles[`minecraftBlock${block.tone.charAt(0).toUpperCase()}${block.tone.slice(1)}`]}`}
             key={block.id}
           >
-            <span className={styles.minecraftBlockTexture} />
+            <span className={styles['minecraftBlockTexture']} />
           </div>
         ))}
     </div>
@@ -355,28 +364,28 @@ function MinecraftBlockQueue() {
 
 function MinecraftChapter() {
   return (
-    <MotionFrame className={`${styles.frame} ${styles.minecraftChapter}`} label="mc.snkisk.com Minecraft production">
-      <div className={styles.minecraftOrangeSlope} />
-      <div className={styles.minecraftLimeSlope} />
-      <div className={styles.minecraftGrid} />
-      <div className={styles.minecraftPixelField} />
-      <div className={styles.minecraftArcLines} />
+    <MotionFrame className={`${styles['frame']} ${styles['minecraftChapter']}`} label="mc.snkisk.com Minecraft production">
+      <div className={styles['minecraftOrangeSlope']} />
+      <div className={styles['minecraftLimeSlope']} />
+      <div className={styles['minecraftGrid']} />
+      <div className={styles['minecraftPixelField']} />
+      <div className={styles['minecraftArcLines']} />
 
-      <a className={styles.minecraftKicker} href="https://mc.snkisk.com/" aria-label="Open mc.snkisk.com">
+      <a className={styles['minecraftKicker']} href="https://mc.snkisk.com/" aria-label="Open mc.snkisk.com">
         <MinecraftMark />
         <span>mc.snkisk.com</span>
         <b>/</b>
         <em>Minecraft Production</em>
       </a>
 
-      <h2 className={styles.minecraftTitle}>
+      <h2 className={styles['minecraftTitle']}>
         <span>BUILD</span>
         <span><i>/</i><strong>THE NEXT</strong></span>
         <b>BLOCK</b>
       </h2>
 
       <MinecraftBlockQueue />
-      <div className={styles.minecraftFooter}>
+      <div className={styles['minecraftFooter']}>
         <span>01&nbsp;&nbsp; IDEA <i /> 02&nbsp;&nbsp; BUILD <i /> 03&nbsp;&nbsp; TEST <i /> 04&nbsp;&nbsp; LAUNCH</span>
         <strong>LAUNCHING NOW&nbsp;&nbsp;›››</strong>
       </div>
@@ -386,35 +395,35 @@ function MinecraftChapter() {
 
 function HensyokuMateChapter() {
   return (
-    <MotionFrame className={`${styles.frame} ${styles.hensyokuChapter}`} label="偏食メイト product demo">
-      <div className={styles.hensyokuSun} />
-      <div className={styles.hensyokuWave} />
-      <div className={styles.hensyokuDots} />
-      <div className={styles.hensyokuKicker}>
+    <MotionFrame className={`${styles['frame']} ${styles['hensyokuChapter']}`} label="偏食メイト product demo">
+      <div className={styles['hensyokuSun']} />
+      <div className={styles['hensyokuWave']} />
+      <div className={styles['hensyokuDots']} />
+      <div className={styles['hensyokuKicker']}>
         偏食メイト <span>/ YOUR PALETTE</span>
-        <a href="https://hensyoku-mate.snkisk.com/" className={styles.hensyokuStatus}>hensyoku-mate.snkisk.com <b>RELEASED</b></a>
+        <a href="https://hensyoku-mate.snkisk.com/" className={styles['hensyokuStatus']}>hensyoku-mate.snkisk.com <b>RELEASED</b></a>
       </div>
 
-      <h2 className={styles.hensyokuTitle}>
+      <h2 className={styles['hensyokuTitle']}>
         <span>偏食、</span>
         <strong>治さなくていい。</strong>
       </h2>
-      <p className={styles.hensyokuCaption}>食べられるものを起点に、今日のごはんを選びやすくする。</p>
+      <p className={styles['hensyokuCaption']}>食べられるものを起点に、今日のごはんを選びやすくする。</p>
 
-      <div className={styles.hensyokuScreenStack} aria-label="偏食メイトのリリース済み画面">
+      <div className={styles['hensyokuScreenStack']} aria-label="偏食メイトのリリース済み画面">
         {HENSYOKU_RELEASE_SCREENS.map((screen) => (
-          <figure className={styles.hensyokuScreenCard} key={screen.label}>
-            <img className={styles.hensyokuScreen} src={screen.src} alt={screen.alt} />
+          <figure className={styles['hensyokuScreenCard']} key={screen.label}>
+            <img className={styles['hensyokuScreen']} src={screen.src} alt={screen.alt} />
             <figcaption>{screen.label}</figcaption>
           </figure>
         ))}
       </div>
 
-      <div className={styles.hensyokuMetric}>
+      <div className={styles['hensyokuMetric']}>
         <b>4</b>
         <span>パレットから候補まで</span>
       </div>
-      <div className={styles.hensyokuFooter}>PALETTE / SEARCH / RESULTS / LOGIN</div>
+      <div className={styles['hensyokuFooter']}>PALETTE / SEARCH / RESULTS / LOGIN</div>
     </MotionFrame>
   );
 }
@@ -437,10 +446,10 @@ export default function PortfolioSequence({ onComplete }: PortfolioSequenceProps
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className={styles.sequence} aria-label="Project showreel">
+      <main className={styles['sequence']} aria-label="Project showreel">
         <AnimatePresence initial={false} mode="sync">
           <motion.div
-            className={styles.cut}
+            className={styles['cut']}
             key={cutKey}
             data-cut={cut}
             initial={reduceMotion ? { opacity: 0 } : cutFrameMotion.initial}
